@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import signal
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import List
@@ -122,8 +123,8 @@ def test_last_known_good_stale_cache_fallback(
     assert warm_resp.status_code == 200
     assert warm_resp.json()["served_stale"] is False
 
-    # 2. Expire cache TTL and break upstream fetch
-    gateway.STATE.cached_at = 0.0
+    # 2. Expire cache TTL (independent of VM uptime) and break upstream fetch
+    gateway.STATE.cached_at = time.monotonic() - gateway.CACHE_TTL_SECONDS - 10.0
 
     def _boom():
         raise RuntimeError("Simulated Google Sheets 503 outage")
