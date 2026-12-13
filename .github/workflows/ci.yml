@@ -1,0 +1,38 @@
+name: CI — Security & Golden Eval Suite
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify zero-token GST dry-run
+        run: python sheet_llm_bridge.py --sample --dry-run
+
+      - name: Run Security & Dubai Desk Golden Eval Suite
+        env:
+          ENV: dev
+          STAYSTANDARD_API_KEY: ss_ci_test_key_123456
+          DUBAI_USE_SAMPLE: "true"
+        run: pytest -v tests/test_gateway_evals.py

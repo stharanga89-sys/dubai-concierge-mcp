@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StayStandard — Dubai Concierge Intelligence Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-alabaster: #FAF8F5;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F3EFE8;
+      --ink-charcoal: #141619;
+      --ink-muted: #5C626B;
+      --brass: #A68347;
+      --brass-hover: #8C6D37;
+      --brass-tint: rgba(166, 131, 71, 0.11);
+      --border-hairline: #E6E0D5;
+      --warn-bg: #FDF7EC;
+      --warn-border: #E5CFA2;
+      --warn-ink: #7A581B;
+      --ok-bg: #F1F6F2;
+      --ok-ink: #275A37;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --shadow-card: 0 2px 12px rgba(20, 22, 25, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg-alabaster);
+      color: var(--ink-charcoal);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-hairline);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass);
+      font-weight: 600;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink-charcoal);
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+    }
+
+    .status-pill.live {
+      background: var(--ok-bg);
+      border-color: #CFE2D4;
+      color: var(--ok-ink);
+    }
+
+    .status-pill.preview {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .key-form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .key-input {
+      width: 210px;
+      padding: 7px 11px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      background: var(--bg-alabaster);
+      color: var(--ink-charcoal);
+      font-family: inherit;
+      font-size: 12.5px;
+    }
+
+    .key-input:focus, input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--brass);
+      box-shadow: 0 0 0 3px var(--brass-tint);
+      background: var(--bg-card);
+    }
+
+    main {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 26px 24px 56px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-hairline);
+      margin-bottom: 24px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover { color: var(--ink-charcoal); }
+
+    .tab-btn.active {
+      color: var(--ink-charcoal);
+      border-bottom-color: var(--brass);
+      font-weight: 600;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card h2 {
+      margin: 0 0 4px;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 19px;
+      font-weight: 600;
+    }
+
+    .card-sub {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: end;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+      letter-spacing: 0.02em;
+    }
+
+    input[type="text"], input[type="date"], select, textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      background: var(--bg-alabaster);
+      color: var(--ink-charcoal);
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 82px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--brass);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover { background: var(--brass-hover); }
+
+    .btn-outline {
+      background: var(--bg-card);
+      border-color: var(--border-hairline);
+      color: var(--ink-charcoal);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--brass);
+      color: var(--brass-hover);
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-alabaster);
+      color: var(--ink-charcoal);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--brass);
+      background: var(--brass-tint);
+    }
+
+    .advisory-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .advisory-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+    }
+
+    .badge.brass {
+      background: var(--brass-tint);
+      color: var(--brass-hover);
+    }
+
+    .advisory-title {
+      margin: 2px 0 0;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .tip-box {
+      padding: 10px 12px;
+      border-left: 3px solid var(--brass);
+      background: var(--bg-alabaster);
+      border-radius: 0 8px 8px 0;
+      font-size: 13px;
+    }
+
+    .warning-list {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .warning-list li {
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-ink);
+      font-size: 12.5px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 8px 12px;
+      font-size: 13.5px;
+      margin-top: 12px;
+    }
+
+    .kv-label {
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .wa-preview {
+      background: var(--bg-alabaster);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      white-space: pre-wrap;
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 160px;
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .meta-footer {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    a.source-link {
+      color: var(--brass-hover);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 12.5px;
+    }
+
+    a.source-link:hover { text-decoration: underline; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .toolbar input { max-width: 240px; }
+
+    @media (max-width: 640px) {
+      .field-row { grid-template-columns: 1fr; }
+      .kv-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-eyebrow">StayStandard · Dubai Concierge Intelligence</span>
+        <h1>Concierge Desk Workbench</h1>
+      </div>
+      <div class="header-controls">
+        <span id="modePill" class="status-pill preview">
+          <span class="status-dot"></span>
+          <span id="modeText">Checking Gateway…</span>
+        </span>
+        <form id="keyForm" class="key-form" autocomplete="off">
+          <input id="apiKeyInput" class="key-input" type="password" placeholder="X-StayStandard-Key (session)" aria-label="StayStandard API Key" />
+          <button type="submit" class="btn btn-outline btn-sm">Connect</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="advisories" role="tab">Live GST Advisories</button>
+      <button class="tab-btn" data-tab="venues" role="tab">Venue Verifier (MICHELIN &amp; Nightlife)</button>
+      <button class="tab-btn" data-tab="whatsapp" role="tab">WhatsApp Reply Drafter</button>
+    </nav>
+
+    <!-- Panel 1: Live GST Advisories -->
+    <section id="panel-advisories" class="panel active">
+      <div class="toolbar">
+        <input id="advTopic" type="text" placeholder="Filter topic (e.g. Getting Around)" />
+        <select id="advImportance" style="max-width: 190px;">
+          <option value="">All Importance Levels</option>
+          <option value="Urgent">Urgent</option>
+          <option value="Heads Up">Heads Up</option>
+          <option value="Good to Know">Good to Know</option>
+        </select>
+        <button id="refreshAdvBtn" class="btn btn-primary btn-sm">Refresh Advisories</button>
+        <span id="advMeta" class="meta-footer" style="margin: 0;"></span>
+      </div>
+      <div id="advisoryList" class="advisory-list"></div>
+    </section>
+
+    <!-- Panel 2: Venue Verifier -->
+    <section id="panel-venues" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Verify Dubai Venue</h2>
+          <p class="card-sub">Cross-check MICHELIN Guide Dubai 2026 &amp; Verified Nightlife 2026 door policies, dress codes, and dark-day risks.</p>
+          <div class="chips">
+            <button type="button" class="chip" data-venue="Galaxy Bar">Galaxy Bar</button>
+            <button type="button" class="chip" data-venue="Hush Hush">Hush Hush</button>
+            <button type="button" class="chip" data-venue="At.mosphere">At.mosphere</button>
+            <button type="button" class="chip" data-venue="Tresind Studio">Trèsind Studio</button>
+            <button type="button" class="chip" data-venue="FZN by Bjorn Frantzen">FZN by Björn Frantzén</button>
+          </div>
+          <form id="venueForm">
+            <div class="field">
+              <label for="venueName">Venue Name</label>
+              <input id="venueName" type="text" value="Galaxy Bar" required />
+            </div>
+            <div class="field">
+              <label for="venueDate">Target Date (Asia/Dubai GST)</label>
+              <input id="venueDate" type="date" />
+            </div>
+            <button type="submit" class="btn btn-primary">Verify Venue Status</button>
+          </form>
+        </div>
+
+        <div class="card" id="venueResultCard">
+          <h2>Verification Brief</h2>
+          <p class="card-sub">Select or enter a venue to inspect door policy, booking rules, and warnings.</p>
+          <div id="venueResultBody" class="meta-footer">Ready.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 3: WhatsApp Reply Drafter -->
+    <section id="panel-whatsapp" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Draft Guest WhatsApp Reply</h2>
+          <p class="card-sub">Grounded in live GST advisories and optional venue verification, with one-click <code>wa.me</code> handoff.</p>
+          <form id="waForm">
+            <div class="field">
+              <label for="waRequest">Guest Request</label>
+              <textarea id="waRequest" required>Can we visit Galaxy Bar tomorrow night, and anything we should know about Al Maktoum Bridge for our early Monday airport run?</textarea>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="waGuestName">Guest Name (Optional)</label>
+                <input id="waGuestName" type="text" placeholder="Mr. Al-Mansoor" />
+              </div>
+              <div class="field">
+                <label for="waGuestPhone">Guest WhatsApp (E.164 Optional)</label>
+                <input id="waGuestPhone" type="text" placeholder="+971 50 123 4567" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="waVenue">Venue Tie-In (Optional)</label>
+                <input id="waVenue" type="text" value="Galaxy Bar" placeholder="e.g. Galaxy Bar, Trèsind Studio" />
+              </div>
+              <div class="field">
+                <label for="waDate">Date (GST Optional)</label>
+                <input id="waDate" type="date" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="waLang">Language</label>
+                <select id="waLang">
+                  <option value="en">English (en)</option>
+                  <option value="ar">Arabic — العربية (ar, RTL)</option>
+                  <option value="ru">Russian — Русский (ru)</option>
+                  <option value="fr">French — Français (fr)</option>
+                  <option value="zh">Mandarin — 中文 (zh)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="waTone">Tone</label>
+                <select id="waTone">
+                  <option value="ultra_luxury">Ultra-Luxury Warm</option>
+                  <option value="concise_vip">Concise VIP</option>
+                  <option value="formal_protocol">Formal Protocol</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Generate WhatsApp Draft</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Guest Message Preview</h2>
+          <p id="waPreviewMeta" class="card-sub">Drafts render automatically with RTL support for Arabic.</p>
+          <div id="waPreviewBox" class="wa-preview">Click "Generate WhatsApp Draft" to compose a grounded guest message.</div>
+          <ul id="waWarnings" class="warning-list"></ul>
+          <div class="actions-row">
+            <button id="copyWaBtn" type="button" class="btn btn-outline" disabled>Copy Message</button>
+            <a id="openWaLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" style="pointer-events:none; opacity:0.5;">Open in WhatsApp (wa.me)</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SESSION_KEY_STORAGE = "staystandard_api_key";
+
+    // Seeded fixtures for Graceful Preview Mode (GitHub Pages / offline static demo)
+    const PREVIEW_ADVISORIES = [
+      {
+        title: "Calmer Seas Today, Fog Risk Overnight into Monday",
+        topic: "Weather & Safety",
+        importance: "Heads Up",
+        summary: "Temperatures warm slightly today with coastal highs of 22–27°C and Arabian Gulf seas easing to moderate/slight, while humidity brings a chance of fog or mist tonight into Monday morning.",
+        helpful_tip: "Beach and boat plans are back on as seas calm today; allow an extra 15–20 minutes for early-morning Monday highway or airport runs.",
+        updated_at: "07:28",
+        source_url: "https://mobile.ncm.gov.ae/services/download-weather-bulletin?lang=en",
+        expires_at: "2026-12-14T09:00:00+04:00"
+      },
+      {
+        title: "Al Maktoum Bridge Schedule Changes Tomorrow (Dec 14)",
+        topic: "Getting Around",
+        importance: "Heads Up",
+        summary: "Starting tomorrow (Monday, Dec 14), RTA raises Al Maktoum Bridge for marine traffic on Mondays and Fridays instead of Sundays and Thursdays, while Abu Dhabi's E20 lane closure stays in place until 6:00 AM Monday.",
+        helpful_tip: "Use Al Garhoud Bridge, Business Bay Crossing, or Infinity Bridge for late-night/early-morning Monday airport transfers.",
+        updated_at: "07:28",
+        source_url: "https://www.emirates247.com/uae/dubai-rta-announces-new-al-maktoum-bridge-closure-days-from-december-14/8556",
+        expires_at: "2026-12-14T10:00:00+04:00"
+      },
+      {
+        title: "Geminid Meteor Shower Peaks Tonight (10 PM–Dawn)",
+        topic: "Events & Things to Do",
+        importance: "Good to Know",
+        summary: "The annual Geminid meteor shower peaks tonight with 40–50 shooting stars an hour visible under clear, dark skies from 10:00 PM until dawn.",
+        helpful_tip: "Book a desert stargazing transfer to Al Qudra or Al Khatim with warm layers (13–18°C inland lows).",
+        updated_at: "07:28",
+        source_url: "https://gulfnews.com/uae/weather/uae-skies-set-for-geminid-meteor-shower-with-up-to-50-meteors-an-hour-visible-1.500781588",
+        expires_at: "2026-12-14T06:00:00+04:00"
+      }
+    ];
+
+    const PREVIEW_VENUES = [
+      {
+        venue_name: "Galaxy Bar",
+        category: "Speakeasy & Secret Bar",
+        district: "DIFC (Gate Village 09)",
+        distinction: "World's 50 Best Bars Ranked (Verified 2026)",
+        dress_code_and_door_policy: "Upscale Glamour (21+ strictly enforced)",
+        booking_advisory: "Very tight capacity (under 40 seats); book 2–3 weeks in advance for weekends. Concierge clearance recommended.",
+        source: "Dubai Verified Nightlife 2026 (Preview Mode)",
+        warnings: [
+          "21+ age cutoff: Valid physical Emirates ID or original passport is strictly required at entry.",
+          "High-volatility door policy / concierge clearance: Verify guest list, dress code compliance, and reservation confirmation before dispatch.",
+          "Tight capacity / advance booking rule: Confirm reservation status and any minimum spend or deposit policy prior to arrival."
+        ]
+      },
+      {
+        venue_name: "Hush Hush",
+        category: "Speakeasy & Secret Bar",
+        district: "DIFC (The Nice Guy, Emirates Towers)",
+        distinction: "Premier Celebrity Speakeasy (Verified 2026)",
+        dress_code_and_door_policy: "Fashionably Elegant (21+ strictly enforced)",
+        booking_advisory: "High celebrity presence; entry managed strictly by door host. Concierge clearance and guest-list confirmation mandatory.",
+        source: "Dubai Verified Nightlife 2026 (Preview Mode)",
+        warnings: [
+          "21+ age cutoff: Valid physical Emirates ID or original passport is strictly required at entry.",
+          "High-volatility door policy / concierge clearance: Verify guest list, dress code compliance, and reservation confirmation before dispatch."
+        ]
+      },
+      {
+        venue_name: "At.mosphere",
+        category: "Fine Dining & Rooftop Lounge (Level 122, Burj Khalifa)",
+        district: "Downtown Dubai / Burj Khalifa",
+        distinction: "MICHELIN Selected & Premier Sky Lounge",
+        dress_code_and_door_policy: "Strictly Smart Elegant (no shorts, trainers, or beachwear)",
+        booking_advisory: "Burj Khalifa security gate access requires confirmed reservation and valid photo ID; window seating carries minimum spend.",
+        source: "MICHELIN 2026 + Nightlife 2026 (Preview Mode)",
+        warnings: [
+          "High-volatility door policy / concierge clearance: Verify guest list, dress code compliance, and reservation confirmation before dispatch.",
+          "Tight capacity / advance booking rule: Confirm reservation status and any minimum spend or deposit policy prior to arrival."
+        ]
+      },
+      {
+        venue_name: "Trèsind Studio",
+        category: "Fine Dining — Indian",
+        district: "One&Only Royal Mirage",
+        distinction: "⭐⭐⭐ 3 Stars (MICHELIN Guide Dubai 2026)",
+        dress_code_and_door_policy: "Smart Elegant / Strictly Enforced",
+        booking_advisory: "Intimate chef's counter with limited seatings; confirm dietary restrictions and Monday dark-day schedule 72h prior.",
+        source: "MICHELIN Guide Dubai 2026 (Preview Mode)",
+        warnings: [
+          "Dark-day check: Verify venue is open and not observing an early-week dark day or private buyout."
+        ]
+      },
+      {
+        venue_name: "FZN by Björn Frantzén",
+        category: "Fine Dining — Scandinavian-Asian",
+        district: "Atlantis The Palm",
+        distinction: "⭐⭐⭐ 3 Stars (MICHELIN Guide Dubai 2026)",
+        dress_code_and_door_policy: "Smart Elegant / Fine Dining Attire",
+        booking_advisory: "Pre-paid tasting menu reservation required well in advance; confirm Sunday/Monday dark days.",
+        source: "MICHELIN Guide Dubai 2026 (Preview Mode)",
+        warnings: [
+          "Dark-day check: Verify venue is open and not observing an early-week dark day or private buyout."
+        ]
+      }
+    ];
+
+    let liveGatewayAvailable = false;
+    let lastDraftText = "";
+
+    function getApiKey() {
+      return sessionStorage.getItem(SESSION_KEY_STORAGE) || "";
+    }
+
+    function setModeUI(mode, label) {
+      const pill = document.getElementById("modePill");
+      const text = document.getElementById("modeText");
+      pill.className = "status-pill " + mode;
+      text.textContent = label;
+    }
+
+    function foldText(str) {
+      return (str || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function todayDubaiDate() {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date());
+        return parts;
+      } catch {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+
+    async function checkGateway() {
+      if (window.location.protocol === "file:") {
+        liveGatewayAvailable = false;
+        setModeUI("preview", "Preview Mode (Static Sample Data)");
+        return;
+      }
+      try {
+        const res = await fetch("/healthz", { cache: "no-store" });
+        if (res.ok) {
+          liveGatewayAvailable = true;
+          if (getApiKey()) {
+            setModeUI("live", "Live Gateway Connected");
+          } else {
+            setModeUI("preview", "Gateway Ready · Enter Key (or Preview)");
+          }
+          return;
+        }
+      } catch (_) {}
+      liveGatewayAvailable = false;
+      setModeUI("preview", "Preview Mode (Sample Data)");
+    }
+
+    async function loadAdvisories() {
+      const topic = document.getElementById("advTopic").value.trim();
+      const importance = document.getElementById("advImportance").value.trim();
+      const apiKey = getApiKey();
+
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const qs = new URLSearchParams();
+          if (topic) qs.set("topic", topic);
+          if (importance) qs.set("importance", importance);
+          const res = await fetch("/api/concierge/advisories?" + qs.toString(), {
+            headers: { "X-StayStandard-Key": apiKey }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setModeUI("live", "Live Gateway Connected");
+            renderAdvisories(data.advisories, `${data.active_count} active · ${data.source} · ${data.dubai_time_gst}`);
+            return;
+          }
+          if (res.status === 401) {
+            setModeUI("preview", "Invalid API Key · Showing Preview");
+          }
+        } catch (_) {}
+      }
+
+      // Graceful Preview Mode fallback
+      let filtered = PREVIEW_ADVISORIES.slice();
+      if (topic) filtered = filtered.filter(a => a.topic.toLowerCase().includes(topic.toLowerCase()));
+      if (importance) filtered = filtered.filter(a => a.importance.toLowerCase().includes(importance.toLowerCase()));
+      renderAdvisories(filtered, `${filtered.length} sample advisories · Preview Mode (GST)`);
+    }
+
+    function renderAdvisories(items, metaText) {
+      document.getElementById("advMeta").textContent = metaText;
+      const container = document.getElementById("advisoryList");
+      if (!items.length) {
+        container.innerHTML = `<div class="card"><p class="card-sub" style="margin:0;">No active advisories match the current filter.</p></div>`;
+        return;
+      }
+      container.innerHTML = items.map(a => `
+        <article class="advisory-item">
+          <div class="badge-row">
+            <span class="badge">${escapeHtml(a.topic)}</span>
+            <span class="badge brass">${escapeHtml(a.importance)}</span>
+          </div>
+          <h3 class="advisory-title">${escapeHtml(a.title)}</h3>
+          <p style="margin:0;">${escapeHtml(a.summary)}</p>
+          ${a.helpful_tip ? `<div class="tip-box"><strong>Concierge Tip:</strong> ${escapeHtml(a.helpful_tip)}</div>` : ""}
+          <div class="badge-row" style="margin-top:auto; padding-top:6px;">
+            <span class="meta-footer" style="margin:0;">Expires: ${escapeHtml(a.expires_at || "—")}</span>
+            ${a.source_url ? `<a class="source-link" href="${escapeHtml(a.source_url)}" target="_blank" rel="noopener noreferrer">Source →</a>` : ""}
+          </div>
+        </article>
+      `).join("");
+    }
+
+    async function verifyVenue(venueName, dateGst) {
+      const apiKey = getApiKey();
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const qs = new URLSearchParams({ venue_name: venueName });
+          if (dateGst) qs.set("date_gst", dateGst);
+          const res = await fetch("/api/concierge/venues/verify?" + qs.toString(), {
+            headers: { "X-StayStandard-Key": apiKey }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            renderVenueResult(data);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // Graceful Preview Mode match
+      const needle = foldText(venueName);
+      const found = PREVIEW_VENUES.find(v => foldText(v.venue_name) === needle || foldText(v.venue_name).includes(needle));
+      if (found) {
+        renderVenueResult({ matched: true, date_gst: dateGst || todayDubaiDate(), ...found });
+      } else {
+        renderVenueResult({
+          matched: false,
+          venue_name: venueName,
+          date_gst: dateGst || todayDubaiDate(),
+          source: "Preview Mode",
+          booking_advisory: `'${venueName}' was not found in the sample directory. Connect your live gateway to search all 357+ MICHELIN & Nightlife venues.`,
+          warnings: ["Unverified venue: Confirm operating status, dress code, age limit, and reservation policy directly with the venue."]
+        });
+      }
+    }
+
+    function renderVenueResult(data) {
+      const body = document.getElementById("venueResultBody");
+      const warningsHtml = (data.warnings || []).length
+        ? `<ul class="warning-list">${data.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join("")}</ul>`
+        : "";
+
+      if (!data.matched) {
+        body.innerHTML = `
+          <div class="badge-row"><span class="badge">Unverified</span><span class="meta-footer" style="margin:0;">${escapeHtml(data.date_gst)} GST</span></div>
+          <p style="margin:12px 0 0;">${escapeHtml(data.booking_advisory)}</p>
+          ${warningsHtml}
+        `;
+        return;
+      }
+
+      body.innerHTML = `
+        <div class="badge-row">
+          <span class="badge brass">Verified Match</span>
+          <span class="meta-footer" style="margin:0;">${escapeHtml(data.source)} · ${escapeHtml(data.date_gst)} GST</span>
+        </div>
+        <h3 class="advisory-title" style="margin-top:10px;">${escapeHtml(data.venue_name)}</h3>
+        <div class="kv-grid">
+          <div class="kv-label">Category</div><div>${escapeHtml(data.category)}</div>
+          <div class="kv-label">District</div><div>${escapeHtml(data.district)}</div>
+          <div class="kv-label">Distinction</div><div>${escapeHtml(data.distinction)}</div>
+          <div class="kv-label">Door &amp; Dress</div><div>${escapeHtml(data.dress_code_and_door_policy)}</div>
+          <div class="kv-label">Booking Advisory</div><div>${escapeHtml(data.booking_advisory)}</div>
+        </div>
+        ${warningsHtml}
+      `;
+    }
+
+    async function draftWhatsApp(e) {
+      e.preventDefault();
+      const payload = {
+        guest_request: document.getElementById("waRequest").value.trim(),
+        guest_name: document.getElementById("waGuestName").value.trim() || null,
+        guest_phone: document.getElementById("waGuestPhone").value.trim() || null,
+        venue_name: document.getElementById("waVenue").value.trim() || null,
+        date_gst: document.getElementById("waDate").value || null,
+        language: document.getElementById("waLang").value,
+        tone: document.getElementById("waTone").value,
+        use_llm: true
+      };
+
+      const apiKey = getApiKey();
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const res = await fetch("/api/concierge/whatsapp/draft", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-StayStandard-Key": apiKey
+            },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            renderWhatsAppDraft(data);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // Graceful Preview Mode deterministic fallback
+      const isRtl = payload.language === "ar";
+      const greeting = isRtl
+        ? `أطيب التحيات${payload.guest_name ? " " + payload.guest_name : ""}،`
+        : `Warm greetings${payload.guest_name ? " " + payload.guest_name : ""},`;
+      const venueObj = payload.venue_name
+        ? PREVIEW_VENUES.find(v => foldText(v.venue_name).includes(foldText(payload.venue_name)))
+        : null;
+      const lines = [greeting, ""];
+      if (venueObj) {
+        lines.push(`• ${venueObj.venue_name} (${venueObj.district}) — ${venueObj.dress_code_and_door_policy}. ${venueObj.booking_advisory}`);
+      }
+      lines.push(`• ${PREVIEW_ADVISORIES[1].title}: ${PREVIEW_ADVISORIES[1].helpful_tip}`);
+      lines.push("", isRtl ? "يسعدنا ترتيب المواصلات الخاصة أو تأكيد الحجوزات نيابةً عنكم. — مكتب الكونسيرج" : "Please let us know if we may arrange chauffeured transfers or confirm reservations on your behalf. — Concierge Desk");
+      const msg = lines.join("\n");
+      const digits = (payload.guest_phone || "").replace(/\D+/g, "").replace(/^00/, "");
+      const waUrl = digits
+        ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      renderWhatsAppDraft({
+        language_label: payload.language.toUpperCase(),
+        is_rtl: isRtl,
+        tone: payload.tone,
+        used_llm: false,
+        warnings: venueObj ? venueObj.warnings : [],
+        message_text: msg,
+        wa_me_url: waUrl
+      });
+    }
+
+    function renderWhatsAppDraft(data) {
+      lastDraftText = data.message_text || "";
+      const box = document.getElementById("waPreviewBox");
+      box.dir = data.is_rtl ? "rtl" : "ltr";
+      box.textContent = lastDraftText;
+
+      document.getElementById("waPreviewMeta").textContent =
+        `${data.language_label || data.language} · ${data.tone} · ${data.used_llm ? "Gemini Polished" : "Deterministic Template"}`;
+
+      const warnEl = document.getElementById("waWarnings");
+      warnEl.innerHTML = (data.warnings || []).map(w => `<li>${escapeHtml(w)}</li>`).join("");
+
+      const copyBtn = document.getElementById("copyWaBtn");
+      copyBtn.disabled = !lastDraftText;
+
+      const waLink = document.getElementById("openWaLink");
+      waLink.href = data.wa_me_url || "#";
+      waLink.style.pointerEvents = data.wa_me_url ? "auto" : "none";
+      waLink.style.opacity = data.wa_me_url ? "1" : "0.5";
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Session-only API key storage
+    document.getElementById("keyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = document.getElementById("apiKeyInput").value.trim();
+      if (val) sessionStorage.setItem(SESSION_KEY_STORAGE, val);
+      else sessionStorage.removeItem(SESSION_KEY_STORAGE);
+      await checkGateway();
+      await loadAdvisories();
+    });
+
+    document.getElementById("refreshAdvBtn").addEventListener("click", loadAdvisories);
+    document.getElementById("venueForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      verifyVenue(document.getElementById("venueName").value.trim(), document.getElementById("venueDate").value);
+    });
+    document.querySelectorAll(".chip[data-venue]").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.getElementById("venueName").value = chip.dataset.venue;
+        verifyVenue(chip.dataset.venue, document.getElementById("venueDate").value);
+      });
+    });
+    document.getElementById("waForm").addEventListener("submit", draftWhatsApp);
+    document.getElementById("copyWaBtn").addEventListener("click", async () => {
+      if (!lastDraftText) return;
+      await navigator.clipboard.writeText(lastDraftText);
+      const btn = document.getElementById("copyWaBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy Message"), 1500);
+    });
+
+    // Boot
+    (async () => {
+      const today = todayDubaiDate();
+      document.getElementById("venueDate").value = today;
+      document.getElementById("waDate").value = today;
+      const savedKey = getApiKey();
+      if (savedKey) document.getElementById("apiKeyInput").value = savedKey;
+      await checkGateway();
+      await loadAdvisories();
+    })();
+  </script>
+</body>
+</html>

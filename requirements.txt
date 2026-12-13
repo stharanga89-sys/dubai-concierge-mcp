@@ -1,0 +1,11 @@
+# Pinned from verified local .venv (Python 3.13, cross-platform for Windows / Linux / Docker)
+fastapi==0.168.0
+fastapi-mcp==0.4.0
+google-genai==3.9.0
+httpx==0.29.0
+mcp==1.30.0
+pydantic==2.14.4
+pytest==9.2.0
+python-dotenv==1.2.4
+tzdata==2026.6
+uvicorn==0.56.0
