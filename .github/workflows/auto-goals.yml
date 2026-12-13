@@ -1,0 +1,33 @@
+name: Automated Rubric & Goal Generator
+
+on:
+  schedule:
+    # Mon 16:00 UTC
+    - cron: '0 16 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  checks: read
+
+jobs:
+  evaluate-and-generate-goals:
+    name: Evaluate Project Rubric & Open Retrospective Goals
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Evaluate rubric and open Sprint Retrospective issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 .github/scripts/evaluate_project.py
