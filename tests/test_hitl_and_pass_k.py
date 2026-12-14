@@ -245,3 +245,73 @@ def test_pass_k_gateway_endpoint_and_default_suite(client: TestClient) -> None:
     assert body["total_scenarios"] == 4
     assert body["mean_pass_pow_k"] == 1.0
     assert body["slo_passed"] is True
+
+
+def test_evaluate_project_ingests_pass_k_score() -> None:
+    """evaluate_project.py maps live pass^k benchmark onto the 1-3 rubric scale."""
+    import importlib.util
+
+    script_path = REPO_ROOT / ".github" / "scripts" / "evaluate_project.py"
+    spec = importlib.util.spec_from_file_location("evaluate_project", script_path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["evaluate_project"] = mod
+    spec.loader.exec_module(mod)
+
+    # Healthy live run -> 3/3
+    dim_ok, report_ok = mod.evaluate_pass_k_dimension(k=3)
+    assert dim_ok.key == "pass_k_reliability"
+    assert dim_ok.score == 3
+    assert report_ok is not None and report_ok["mean_pass_pow_k"] == 1.0
+
+    # Degraded report -> 2/3
+    dim_warn, _ = mod.evaluate_pass_k_dimension(
+        k=5,
+        report_override={
+            "k": 5,
+            "mean_pass_pow_k": 0.75,
+            "mean_pass_at_k": 1.0,
+            "slo_threshold": 1.0,
+            "slo_passed": False,
+            "scenarios": [
+                {"scenario_id": "rel_01", "all_passed": True},
+                {"scenario_id": "rel_02", "all_passed": True},
+                {"scenario_id": "rel_03", "all_passed": True},
+                {"scenario_id": "rel_04", "all_passed": False},
+            ],
+        },
+    )
+    assert dim_warn.score == 2
+    assert "rel_04" in dim_warn.evidence
+
+    # Critical failure -> 1/3 and surfaces in rendered report
+    dim_fail, rep_fail = mod.evaluate_pass_k_dimension(
+        k=5,
+        report_override={
+            "k": 5,
+            "mean_pass_pow_k": 0.50,
+            "mean_pass_at_k": 1.0,
+            "slo_threshold": 1.0,
+            "slo_passed": False,
+            "scenarios": [
+                {"scenario_id": "rel_01", "all_passed": True},
+                {"scenario_id": "rel_04", "all_passed": False},
+            ],
+        },
+    )
+    assert dim_fail.score == 1
+    rendered = mod.build_report(
+        [dim_fail],
+        [dim_fail],
+        {
+            "repo": "stharanga89-sys/dubai-concierge-mcp",
+            "evaluated_at": "2026-12-14 15:00 UTC",
+            "today_utc": "2026-12-14",
+            "merged_pr_count": 0,
+            "open_backlog_count": 0,
+            "stale_unlabeled": [],
+            "pass_k_report": rep_fail,
+        },
+    )
+    assert "Agent Reliability (pass^5)" in rendered
+    assert "SLO `1.0`: **FAIL**" in rendered

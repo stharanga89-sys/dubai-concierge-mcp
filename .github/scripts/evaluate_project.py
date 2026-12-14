@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import urllib.error
@@ -24,6 +25,7 @@ API_VERSION = "2022-11-28"
 MAX_MERGED_PRS = 10
 MAX_DIFF_LINES = 400
 STALE_HOURS = 48
+PASS_K_TRIALS = int(os.environ.get("PASS_K_TRIALS", "5"))
 
 SCOPE_PATTERN = re.compile(
     r"(#\d+|summary|scope|context|why|problem|changes|what)",
@@ -128,6 +130,85 @@ def status_label(score: int) -> str:
     if score == 2:
         return "Needs Attention (2/3)"
     return "Critical Gap (1/3)"
+
+
+def evaluate_pass_k_dimension(
+    k: int = PASS_K_TRIALS,
+    report_override: dict[str, Any] | None = None,
+) -> tuple[DimensionResult, dict[str, Any] | None]:
+    """Run local reliability_evals.py (or load precomputed report) and map pass^k to 1-3 rubric."""
+    report_data: dict[str, Any] | None = report_override
+    eval_error: str | None = None
+
+    if report_data is None:
+        report_path_env = os.environ.get("PASS_K_REPORT_PATH", "").strip()
+        if report_path_env and Path(report_path_env).is_file():
+            try:
+                report_data = json.loads(Path(report_path_env).read_text(encoding="utf-8"))
+            except Exception as exc:
+                eval_error = f"Failed to read PASS_K_REPORT_PATH: {exc}"
+        else:
+            repo_root = Path(__file__).resolve().parents[2]
+            if str(repo_root) not in sys.path:
+                sys.path.insert(0, str(repo_root))
+            try:
+                import reliability_evals as rel_eval  # type: ignore
+
+                report_data = rel_eval.evaluate_pass_k(k=k, slo_threshold=1.0).to_dict()
+            except Exception as exc:
+                eval_error = str(exc)
+
+    if report_data is None:
+        return (
+            DimensionResult(
+                index=4,
+                key="pass_k_reliability",
+                title=f"Agent Reliability (pass^{k})",
+                score=1,
+                evidence=f"pass^{k} benchmark failed to execute: {eval_error or 'unknown error'}",
+                recommendations=[
+                    f"Fix reliability_evals.py execution so `python reliability_evals.py --k {k} --min-pass-pow-k 1.0` runs cleanly offline.",
+                    "Verify all HITL and GST timezone scenario dependencies are available in CI.",
+                ],
+                target_metric=f"mean pass^{k} >= 0.95 with all reliability scenarios passing (score 3/3).",
+            ),
+            None,
+        )
+
+    eff_k = int(report_data.get("k", k))
+    mean_pow_k = float(report_data.get("mean_pass_pow_k", 0.0))
+    mean_at_k = float(report_data.get("mean_pass_at_k", 0.0))
+    scenarios = report_data.get("scenarios") or []
+    passed_scenarios = sum(1 for s in scenarios if s.get("all_passed"))
+    total_scenarios = len(scenarios)
+    failed_ids = [str(s.get("scenario_id")) for s in scenarios if not s.get("all_passed")]
+
+    if mean_pow_k >= 0.95:
+        rel_score = 3
+    elif mean_pow_k >= 0.70:
+        rel_score = 2
+    else:
+        rel_score = 1
+
+    fail_note = f" — flaky/failing: {', '.join(failed_ids[:5])}" if failed_ids else ""
+    evidence = (
+        f"mean pass^{eff_k}={mean_pow_k:.2f} (pass@{eff_k}={mean_at_k:.2f}; "
+        f"{passed_scenarios}/{total_scenarios} scenarios passed all {eff_k} trials){fail_note}"
+    )
+
+    dim = DimensionResult(
+        index=4,
+        key="pass_k_reliability",
+        title=f"Agent Reliability (pass^{eff_k})",
+        score=rel_score,
+        evidence=evidence,
+        recommendations=[
+            f"Eliminate non-deterministic failures in {', '.join(failed_ids) if failed_ids else 'reliability scenarios'} until pass^{eff_k} reaches 1.00.",
+            "Keep transactional HITL approval gates and GST expiry edge cases deterministic across perturbed trials.",
+        ],
+        target_metric=f"mean pass^{eff_k} >= 0.95 across all concierge reliability scenarios (score 3/3).",
+    )
+    return dim, report_data
 
 
 def evaluate_repo(repo: str, token: str) -> tuple[list[DimensionResult], dict[str, Any], list[dict[str, Any]]]:
@@ -325,6 +406,9 @@ def evaluate_repo(repo: str, token: str) -> tuple[list[DimensionResult], dict[st
         ),
     ]
 
+    pass_k_dim, pass_k_report = evaluate_pass_k_dimension(k=PASS_K_TRIALS)
+    dimensions.append(pass_k_dim)
+
     meta = {
         "repo": repo,
         "evaluated_at": now_utc.strftime("%Y-%m-%d %H:%M UTC"),
@@ -332,6 +416,7 @@ def evaluate_repo(repo: str, token: str) -> tuple[list[DimensionResult], dict[st
         "merged_pr_count": total_prs,
         "open_backlog_count": len(non_retro_open),
         "stale_unlabeled": stale_unlabeled,
+        "pass_k_report": pass_k_report,
     }
     return dimensions, meta, existing_retro_open
 
@@ -347,12 +432,22 @@ def build_report(
         f"- **Evaluated at:** {meta['evaluated_at']}",
         f"- **Merged PR Sample:** {meta['merged_pr_count']}/{MAX_MERGED_PRS} most recent merged PRs",
         f"- **Open Backlog Items (excluding retrospectives):** {meta['open_backlog_count']}",
+    ]
+    pk = meta.get("pass_k_report")
+    if isinstance(pk, dict):
+        pk_k = pk.get("k", PASS_K_TRIALS)
+        pk_pow = float(pk.get("mean_pass_pow_k", 0.0))
+        pk_slo = "PASS" if pk.get("slo_passed") else "FAIL"
+        lines.append(
+            f"- **Agent Reliability (`pass^{pk_k}`):** `{pk_pow:.2f}` (SLO `{pk.get('slo_threshold', 1.0)}`: **{pk_slo}**)"
+        )
+    lines.extend([
         "",
         "### Rubric Scorecard (1–3 Scale)",
         "",
         "| Dimension | Score | Status | Evidence |",
         "| :--- | :---: | :--- | :--- |",
-    ]
+    ])
     for dim in dimensions:
         lines.append(f"| {dim.title} | **{dim.score}/3** | {status_label(dim.score)} | {dim.evidence} |")
 
@@ -371,7 +466,7 @@ def build_report(
     else:
         lines.append("### Sprint Status")
         lines.append("")
-        lines.append("All four rubric dimensions scored **3/3**. No corrective goals required this cycle.")
+        lines.append("All rubric dimensions scored **3/3**. No corrective goals required this cycle.")
         lines.append("")
 
     if meta["stale_unlabeled"]:
