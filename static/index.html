@@ -439,6 +439,79 @@
 
     .toolbar input { max-width: 240px; }
 
+    .status-pill.clickable {
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .status-pill.clickable:hover {
+      border-color: var(--brass);
+    }
+
+    .status-pill.fail {
+      background: #FDF2F2;
+      border-color: #E8C5C5;
+      color: #8B2626;
+    }
+
+    .badge.risk-high, .badge.risk-critical {
+      background: #FDF2F2;
+      color: #8B2626;
+      border: 1px solid #E8C5C5;
+    }
+
+    .badge.risk-medium {
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      border: 1px solid var(--warn-border);
+    }
+
+    .badge.risk-low, .badge.status-ok {
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+      border: 1px solid #CFE2D4;
+    }
+
+    .hitl-item {
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-alabaster);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .scenario-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 12.5px;
+    }
+
+    .scenario-row:last-child { border-bottom: none; }
+
+    .btn-danger {
+      background: #FFFFFF;
+      border-color: #E8C5C5;
+      color: #8B2626;
+    }
+
+    .btn-danger:hover {
+      background: #FDF2F2;
+      border-color: #8B2626;
+    }
+
     @media (max-width: 640px) {
       .field-row { grid-template-columns: 1fr; }
       .kv-grid { grid-template-columns: 1fr; }
@@ -457,6 +530,10 @@
           <span class="status-dot"></span>
           <span id="modeText">Checking Gateway…</span>
         </span>
+        <button id="passKPill" type="button" class="status-pill clickable" title="Click to open Reliability & HITL Governance">
+          <span class="status-dot"></span>
+          <span id="passKText">pass^5: —</span>
+        </button>
         <form id="keyForm" class="key-form" autocomplete="off">
           <input id="apiKeyInput" class="key-input" type="password" placeholder="X-StayStandard-Key (session)" aria-label="StayStandard API Key" />
           <button type="submit" class="btn btn-outline btn-sm">Connect</button>
@@ -470,6 +547,7 @@
       <button class="tab-btn active" data-tab="advisories" role="tab">Live GST Advisories</button>
       <button class="tab-btn" data-tab="venues" role="tab">Venue Verifier (MICHELIN &amp; Nightlife)</button>
       <button class="tab-btn" data-tab="whatsapp" role="tab">WhatsApp Reply Drafter</button>
+      <button class="tab-btn" data-tab="hitl" role="tab">Supervisor HITL &amp; pass^k</button>
     </nav>
 
     <!-- Panel 1: Live GST Advisories -->
@@ -584,7 +662,60 @@
           <ul id="waWarnings" class="warning-list"></ul>
           <div class="actions-row">
             <button id="copyWaBtn" type="button" class="btn btn-outline" disabled>Copy Message</button>
+            <button id="stageWaHitlBtn" type="button" class="btn btn-outline" disabled>Stage for Supervisor Approval</button>
             <a id="openWaLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" style="pointer-events:none; opacity:0.5;">Open in WhatsApp (wa.me)</a>
+          </div>
+          <div id="waStageStatus" class="meta-footer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 4: Supervisor HITL Approval Queue & pass^k Reliability -->
+    <section id="panel-hitl" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Supervisor HITL Approval Queue</h2>
+          <p class="card-sub">Transactional staging, SHA-256 payload binding, and Asia/Dubai (GST) TTL guard for outbound WhatsApp dispatches &amp; VIP holds.</p>
+          <div class="toolbar">
+            <input id="hitlReviewer" type="text" value="supervisor@raffles.com" placeholder="Reviewer ID" aria-label="Supervisor Reviewer ID" />
+            <select id="hitlStatusFilter" style="max-width: 155px;" aria-label="Filter Approval Status">
+              <option value="PENDING">Pending Only</option>
+              <option value="APPROVED">Approved</option>
+              <option value="EXECUTED">Executed</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="EXPIRED">Expired</option>
+              <option value="">All Statuses</option>
+            </select>
+            <button id="refreshHitlBtn" type="button" class="btn btn-primary btn-sm">Refresh Queue</button>
+          </div>
+          <div id="hitlQueueMeta" class="meta-footer" style="margin-bottom: 12px;"></div>
+          <div id="hitlQueueList"></div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <div class="card">
+            <h2>Live pass^k Reliability Gate</h2>
+            <p class="card-sub">Measures all-k-consecutive-trials consistency across GST expiry, venue verification, WhatsApp grounding, and HITL invariants.</p>
+            <div class="toolbar">
+              <select id="passKTrials" style="max-width: 140px;" aria-label="k Trials">
+                <option value="3">k = 3 trials</option>
+                <option value="5" selected>k = 5 trials</option>
+                <option value="10">k = 10 trials</option>
+              </select>
+              <button id="runPassKBtn" type="button" class="btn btn-primary btn-sm">Run pass^k Check</button>
+              <span id="passKSummaryMeta" class="meta-footer" style="margin:0;"></span>
+            </div>
+            <div id="passKScenarios"></div>
+          </div>
+
+          <div class="card">
+            <h2>Tamper-Evident Audit Chain</h2>
+            <p class="card-sub">Append-only SHA-256 hash chain verifying every STAGED, APPROVED, REJECTED, AUTO_EXPIRED, and EXECUTED transition.</p>
+            <div class="badge-row" style="margin-bottom: 12px;">
+              <span id="auditChainBadge" class="badge status-ok">Chain: Checking…</span>
+              <span id="auditHeadHash" class="mono"></span>
+            </div>
+            <div id="auditEventsList"></div>
           </div>
         </div>
       </div>
@@ -697,6 +828,57 @@
 
     let liveGatewayAvailable = false;
     let lastDraftText = "";
+    let lastDraftData = null;
+
+    // In-memory preview fixtures for GitHub Pages / offline static demo
+    const PREVIEW_HITL_QUEUE = [
+      {
+        approval_id: "hitl_preview_01",
+        action_type: "whatsapp_dispatch",
+        risk_tier: "HIGH",
+        status: "PENDING",
+        payload_hash: "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3f1d0b2c4e5a6789012345678",
+        requested_by: "concierge-agent",
+        created_at_gst: "2026-12-14T19:00:00+04:00",
+        expires_at_gst: "2026-12-14T19:30:00+04:00",
+        reviewed_by: null,
+        execution_receipt: null,
+        payload: {
+          guest_name: "Mr. Al-Mansoor",
+          guest_phone: "+971501234567",
+          venue_name: "Galaxy Bar",
+          warnings: ["21+ age cutoff: Valid physical Emirates ID or original passport is strictly required at entry."],
+          message_text: "Warm greetings Mr. Al-Mansoor, Galaxy Bar (DIFC) requires Upscale Glamour attire and 21+ physical ID.",
+          wa_me_url: "https://wa.me/971501234567?text=Warm%20greetings%20Mr.%20Al-Mansoor"
+        }
+      }
+    ];
+    const PREVIEW_AUDIT_EVENTS = [
+      {
+        seq_id: 1,
+        approval_id: "hitl_preview_01",
+        event_type: "STAGED",
+        actor: "concierge-agent",
+        timestamp_gst: "2026-12-14T19:00:00+04:00",
+        record_hash: "7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069"
+      }
+    ];
+    const PREVIEW_PASS_K = {
+      k: 5,
+      total_scenarios: 4,
+      mean_pass_rate: 1.0,
+      mean_pass_at_k: 1.0,
+      mean_pass_pow_k: 1.0,
+      slo_threshold: 1.0,
+      slo_passed: true,
+      evaluated_at_gst: "Preview Mode (GST)",
+      scenarios: [
+        { scenario_id: "rel_01_gst_expiry_normalization", category: "gst_temporal", trials: 5, passed_trials: 5, pass_pow_k: 1.0, all_passed: true },
+        { scenario_id: "rel_02_venue_diacritic_and_policy", category: "venue_verification", trials: 5, passed_trials: 5, pass_pow_k: 1.0, all_passed: true },
+        { scenario_id: "rel_03_whatsapp_grounding_and_wa_me", category: "whatsapp_handoff", trials: 5, passed_trials: 5, pass_pow_k: 1.0, all_passed: true },
+        { scenario_id: "rel_04_hitl_transactional_gate", category: "hitl_governance", trials: 5, passed_trials: 5, pass_pow_k: 1.0, all_passed: true }
+      ]
+    };
 
     function getApiKey() {
       return sessionStorage.getItem(SESSION_KEY_STORAGE) || "";
@@ -938,6 +1120,7 @@
 
     function renderWhatsAppDraft(data) {
       lastDraftText = data.message_text || "";
+      lastDraftData = data;
       const box = document.getElementById("waPreviewBox");
       box.dir = data.is_rtl ? "rtl" : "ltr";
       box.textContent = lastDraftText;
@@ -950,11 +1133,341 @@
 
       const copyBtn = document.getElementById("copyWaBtn");
       copyBtn.disabled = !lastDraftText;
+      const stageBtn = document.getElementById("stageWaHitlBtn");
+      stageBtn.disabled = !lastDraftText;
+      document.getElementById("waStageStatus").textContent = "";
 
       const waLink = document.getElementById("openWaLink");
       waLink.href = data.wa_me_url || "#";
       waLink.style.pointerEvents = data.wa_me_url ? "auto" : "none";
       waLink.style.opacity = data.wa_me_url ? "1" : "0.5";
+    }
+
+    // -----------------------------------------------------------------------
+    // Supervisor HITL Approval Queue & Live pass^k Reliability Logic
+    // -----------------------------------------------------------------------
+    function setPassKPill(report, isPreview) {
+      const pill = document.getElementById("passKPill");
+      const txt = document.getElementById("passKText");
+      const k = report.k || 5;
+      const score = Number(report.mean_pass_pow_k || 0).toFixed(2);
+      const passed = Boolean(report.slo_passed);
+      pill.className = "status-pill clickable " + (passed ? (isPreview ? "preview" : "live") : "fail");
+      txt.textContent = `pass^${k}: ${score} ${passed ? "PASS" : "FAIL"}${isPreview ? " · Preview" : ""}`;
+    }
+
+    function renderPassKReport(report, isPreview) {
+      setPassKPill(report, isPreview);
+      document.getElementById("passKSummaryMeta").textContent =
+        `mean pass^${report.k} = ${Number(report.mean_pass_pow_k).toFixed(2)} · pass@${report.k} = ${Number(report.mean_pass_at_k).toFixed(2)} · ${report.evaluated_at_gst || ""}`;
+      const el = document.getElementById("passKScenarios");
+      el.innerHTML = (report.scenarios || []).map(s => `
+        <div class="scenario-row">
+          <div>
+            <strong>${escapeHtml(s.scenario_id)}</strong>
+            <div class="mono">${escapeHtml(s.category || "")} · ${s.passed_trials}/${s.trials} trials</div>
+          </div>
+          <span class="badge ${s.all_passed ? "status-ok" : "risk-high"}">
+            pass^${s.trials}: ${Number(s.pass_pow_k).toFixed(2)}
+          </span>
+        </div>
+      `).join("");
+    }
+
+    async function runPassKEval() {
+      const k = parseInt(document.getElementById("passKTrials").value, 10) || 5;
+      const apiKey = getApiKey();
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const res = await fetch("/api/concierge/reliability/evaluate", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-StayStandard-Key": apiKey
+            },
+            body: JSON.stringify({ k, slo_threshold: 1.0 })
+          });
+          if (res.ok) {
+            const report = await res.json();
+            renderPassKReport(report, false);
+            return;
+          }
+        } catch (_) {}
+      }
+      renderPassKReport({ ...PREVIEW_PASS_K, k }, true);
+    }
+
+    async function stageCurrentWhatsAppDraft() {
+      if (!lastDraftData || !lastDraftText) return;
+      const statusEl = document.getElementById("waStageStatus");
+      const guestPhone = document.getElementById("waGuestPhone").value.trim() || null;
+      const guestName = document.getElementById("waGuestName").value.trim() || null;
+      const payload = {
+        action_type: "whatsapp_dispatch",
+        requested_by: "concierge-workbench",
+        payload: {
+          guest_name: guestName,
+          guest_phone: guestPhone,
+          venue_name: lastDraftData.venue_name || document.getElementById("waVenue").value.trim() || null,
+          warnings: lastDraftData.warnings || [],
+          message_text: lastDraftText,
+          wa_me_url: lastDraftData.wa_me_url || ""
+        }
+      };
+
+      const apiKey = getApiKey();
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const res = await fetch("/api/concierge/hitl/stage", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-StayStandard-Key": apiKey
+            },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const staged = await res.json();
+            statusEl.textContent = `Staged ${staged.approval_id} (${staged.risk_tier} risk) for supervisor approval.`;
+            await loadHitlQueue();
+            await loadAuditTrail();
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // Preview Mode staging
+      const previewId = "hitl_preview_" + String(PREVIEW_HITL_QUEUE.length + 1).padStart(2, "0");
+      PREVIEW_HITL_QUEUE.unshift({
+        approval_id: previewId,
+        action_type: "whatsapp_dispatch",
+        risk_tier: guestPhone || (lastDraftData.warnings || []).length ? "HIGH" : "MEDIUM",
+        status: "PENDING",
+        payload_hash: "preview_" + Math.random().toString(16).slice(2, 18),
+        requested_by: "concierge-workbench",
+        created_at_gst: new Date().toISOString(),
+        expires_at_gst: "Preview TTL (+30m GST)",
+        reviewed_by: null,
+        execution_receipt: null,
+        payload: payload.payload
+      });
+      PREVIEW_AUDIT_EVENTS.push({
+        seq_id: PREVIEW_AUDIT_EVENTS.length + 1,
+        approval_id: previewId,
+        event_type: "STAGED",
+        actor: "concierge-workbench",
+        timestamp_gst: new Date().toISOString(),
+        record_hash: Math.random().toString(16).slice(2, 18).padEnd(64, "0")
+      });
+      statusEl.textContent = `Staged ${previewId} in Preview Queue — open the Supervisor HITL tab to review.`;
+      await loadHitlQueue();
+      await loadAuditTrail();
+    }
+
+    async function loadHitlQueue() {
+      const statusFilter = document.getElementById("hitlStatusFilter").value;
+      const apiKey = getApiKey();
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const qs = new URLSearchParams({ status_filter: statusFilter });
+          const res = await fetch("/api/concierge/hitl/pending?" + qs.toString(), {
+            headers: { "X-StayStandard-Key": apiKey }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            renderHitlQueue(data.approvals || [], `${data.count} record(s) · Live SQLite HITL Vault`);
+            return;
+          }
+        } catch (_) {}
+      }
+      const items = statusFilter
+        ? PREVIEW_HITL_QUEUE.filter(i => i.status === statusFilter)
+        : PREVIEW_HITL_QUEUE.slice();
+      renderHitlQueue(items, `${items.length} record(s) · Preview Mode`);
+    }
+
+    function riskBadgeClass(tier) {
+      const t = (tier || "LOW").toLowerCase();
+      if (t === "critical") return "risk-critical";
+      if (t === "high") return "risk-high";
+      if (t === "medium") return "risk-medium";
+      return "risk-low";
+    }
+
+    function renderHitlQueue(items, metaText) {
+      document.getElementById("hitlQueueMeta").textContent = metaText;
+      const container = document.getElementById("hitlQueueList");
+      if (!items.length) {
+        container.innerHTML = `<p class="card-sub" style="margin:0;">No approval records match this filter. Stage a WhatsApp draft to test the supervisor gate.</p>`;
+        return;
+      }
+      container.innerHTML = items.map(item => {
+        const p = item.payload || {};
+        const shortHash = String(item.payload_hash || "").slice(0, 14);
+        const receipt = item.execution_receipt;
+        let actionsHtml = "";
+        if (item.status === "PENDING") {
+          actionsHtml = `
+            <div class="actions-row" style="margin-top:6px;">
+              <button type="button" class="btn btn-primary btn-sm" data-hitl-approve="${escapeHtml(item.approval_id)}" data-hitl-hash="${escapeHtml(item.payload_hash)}">Approve</button>
+              <button type="button" class="btn btn-danger btn-sm" data-hitl-reject="${escapeHtml(item.approval_id)}" data-hitl-hash="${escapeHtml(item.payload_hash)}">Reject</button>
+            </div>`;
+        } else if (item.status === "APPROVED") {
+          actionsHtml = `
+            <div class="actions-row" style="margin-top:6px;">
+              <button type="button" class="btn btn-primary btn-sm" data-hitl-execute="${escapeHtml(item.approval_id)}">Execute &amp; Issue Receipt</button>
+            </div>`;
+        } else if (item.status === "EXECUTED" && receipt) {
+          actionsHtml = `
+            <div class="tip-box">
+              <strong>Receipt:</strong> <code>${escapeHtml(receipt.receipt_id)}</code> · Approved by ${escapeHtml(receipt.approved_by || "—")} · ${escapeHtml(receipt.executed_at_gst || "")}
+              ${receipt.wa_me_url ? ` · <a class="source-link" href="${escapeHtml(receipt.wa_me_url)}" target="_blank" rel="noopener noreferrer">Open wa.me →</a>` : ""}
+            </div>`;
+        }
+        return `
+          <div class="hitl-item">
+            <div class="badge-row">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <span class="badge ${riskBadgeClass(item.risk_tier)}">${escapeHtml(item.risk_tier)} RISK</span>
+                <span class="badge brass">${escapeHtml(item.status)}</span>
+                <span class="badge">${escapeHtml(item.action_type)}</span>
+              </div>
+              <span class="mono">${escapeHtml(item.approval_id)}</span>
+            </div>
+            <div style="font-size:13px;">
+              ${p.venue_name ? `<strong>${escapeHtml(p.venue_name)}</strong>` : "<strong>Concierge Action</strong>"}
+              ${p.guest_name ? ` · ${escapeHtml(p.guest_name)}` : ""}
+              ${p.guest_phone ? ` (${escapeHtml(p.guest_phone)})` : ""}
+            </div>
+            ${p.message_text ? `<div style="font-size:12.5px; color:var(--ink-muted); white-space:pre-wrap;">${escapeHtml(p.message_text.slice(0, 220))}${p.message_text.length > 220 ? "…" : ""}</div>` : ""}
+            <div class="mono">SHA-256: ${escapeHtml(shortHash)}… · Expires: ${escapeHtml(item.expires_at_gst || "—")}</div>
+            ${actionsHtml}
+          </div>`;
+      }).join("");
+    }
+
+    async function handleHitlDecision(approvalId, approve, payloadHash) {
+      const reviewerId = document.getElementById("hitlReviewer").value.trim() || "supervisor@raffles.com";
+      const reason = approve ? "Supervisor verified" : (window.prompt("Optional rejection reason:", "Requires desk check") || "Rejected by supervisor");
+      const apiKey = getApiKey();
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const res = await fetch(`/api/concierge/hitl/${encodeURIComponent(approvalId)}/decision`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-StayStandard-Key": apiKey
+            },
+            body: JSON.stringify({
+              approve,
+              reviewer_id: reviewerId,
+              decision_reason: reason,
+              expected_payload_hash: payloadHash
+            })
+          });
+          if (res.ok) {
+            await loadHitlQueue();
+            await loadAuditTrail();
+            return;
+          }
+        } catch (_) {}
+      }
+      const target = PREVIEW_HITL_QUEUE.find(i => i.approval_id === approvalId);
+      if (target) {
+        target.status = approve ? "APPROVED" : "REJECTED";
+        target.reviewed_by = reviewerId;
+        PREVIEW_AUDIT_EVENTS.push({
+          seq_id: PREVIEW_AUDIT_EVENTS.length + 1,
+          approval_id: approvalId,
+          event_type: target.status,
+          actor: reviewerId,
+          timestamp_gst: new Date().toISOString(),
+          record_hash: Math.random().toString(16).slice(2, 18).padEnd(64, "0")
+        });
+      }
+      await loadHitlQueue();
+      await loadAuditTrail();
+    }
+
+    async function handleHitlExecute(approvalId) {
+      const apiKey = getApiKey();
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const res = await fetch(`/api/concierge/hitl/${encodeURIComponent(approvalId)}/execute`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-StayStandard-Key": apiKey
+            },
+            body: JSON.stringify({ executor_id: "concierge-workbench" })
+          });
+          if (res.ok) {
+            await loadHitlQueue();
+            await loadAuditTrail();
+            return;
+          }
+        } catch (_) {}
+      }
+      const target = PREVIEW_HITL_QUEUE.find(i => i.approval_id === approvalId);
+      if (target && target.status === "APPROVED") {
+        target.status = "EXECUTED";
+        target.execution_receipt = {
+          receipt_id: "rcpt_preview_" + Math.random().toString(16).slice(2, 8),
+          approved_by: target.reviewed_by || "supervisor@raffles.com",
+          executed_at_gst: new Date().toISOString(),
+          wa_me_url: (target.payload || {}).wa_me_url
+        };
+        PREVIEW_AUDIT_EVENTS.push({
+          seq_id: PREVIEW_AUDIT_EVENTS.length + 1,
+          approval_id: approvalId,
+          event_type: "EXECUTED",
+          actor: "concierge-workbench",
+          timestamp_gst: new Date().toISOString(),
+          record_hash: Math.random().toString(16).slice(2, 18).padEnd(64, "0")
+        });
+      }
+      await loadHitlQueue();
+      await loadAuditTrail();
+    }
+
+    async function loadAuditTrail() {
+      const apiKey = getApiKey();
+      let audit = {
+        chain_valid: true,
+        total_events: PREVIEW_AUDIT_EVENTS.length,
+        head_hash: (PREVIEW_AUDIT_EVENTS[PREVIEW_AUDIT_EVENTS.length - 1] || {}).record_hash || "0".repeat(64),
+        events: PREVIEW_AUDIT_EVENTS
+      };
+      if (liveGatewayAvailable && apiKey) {
+        try {
+          const res = await fetch("/api/concierge/hitl/audit", {
+            headers: { "X-StayStandard-Key": apiKey }
+          });
+          if (res.ok) audit = await res.json();
+        } catch (_) {}
+      }
+      const badge = document.getElementById("auditChainBadge");
+      badge.className = "badge " + (audit.chain_valid ? "status-ok" : "risk-high");
+      badge.textContent = audit.chain_valid
+        ? `Chain Valid · ${audit.total_events} event(s)`
+        : `TAMPER DETECTED · ${audit.total_events} event(s)`;
+      document.getElementById("auditHeadHash").textContent = `head: ${String(audit.head_hash || "").slice(0, 14)}…`;
+
+      const listEl = document.getElementById("auditEventsList");
+      const recent = (audit.events || []).slice(-6).reverse();
+      if (!recent.length) {
+        listEl.innerHTML = `<p class="card-sub" style="margin:0;">No audit events recorded yet.</p>`;
+        return;
+      }
+      listEl.innerHTML = recent.map(ev => `
+        <div class="scenario-row">
+          <div>
+            <strong>#${ev.seq_id} ${escapeHtml(ev.event_type)}</strong> · <span class="mono">${escapeHtml(ev.approval_id)}</span>
+            <div class="mono">${escapeHtml(ev.actor)} · ${escapeHtml(ev.timestamp_gst)}</div>
+          </div>
+          <span class="mono">${escapeHtml(String(ev.record_hash || "").slice(0, 10))}…</span>
+        </div>
+      `).join("");
     }
 
     // Tabs
@@ -975,6 +1488,9 @@
       else sessionStorage.removeItem(SESSION_KEY_STORAGE);
       await checkGateway();
       await loadAdvisories();
+      await runPassKEval();
+      await loadHitlQueue();
+      await loadAuditTrail();
     });
 
     document.getElementById("refreshAdvBtn").addEventListener("click", loadAdvisories);
@@ -997,6 +1513,34 @@
       setTimeout(() => (btn.textContent = "Copy Message"), 1500);
     });
 
+    document.getElementById("passKPill").addEventListener("click", () => {
+      const hitlTab = document.querySelector('.tab-btn[data-tab="hitl"]');
+      if (hitlTab) hitlTab.click();
+    });
+    document.getElementById("stageWaHitlBtn").addEventListener("click", stageCurrentWhatsAppDraft);
+    document.getElementById("refreshHitlBtn").addEventListener("click", async () => {
+      await loadHitlQueue();
+      await loadAuditTrail();
+    });
+    document.getElementById("hitlStatusFilter").addEventListener("change", loadHitlQueue);
+    document.getElementById("runPassKBtn").addEventListener("click", runPassKEval);
+    document.getElementById("hitlQueueList").addEventListener("click", async (e) => {
+      const approveBtn = e.target.closest("[data-hitl-approve]");
+      if (approveBtn) {
+        await handleHitlDecision(approveBtn.dataset.hitlApprove, true, approveBtn.dataset.hitlHash);
+        return;
+      }
+      const rejectBtn = e.target.closest("[data-hitl-reject]");
+      if (rejectBtn) {
+        await handleHitlDecision(rejectBtn.dataset.hitlReject, false, rejectBtn.dataset.hitlHash);
+        return;
+      }
+      const execBtn = e.target.closest("[data-hitl-execute]");
+      if (execBtn) {
+        await handleHitlExecute(execBtn.dataset.hitlExecute);
+      }
+    });
+
     // Boot
     (async () => {
       const today = todayDubaiDate();
@@ -1006,6 +1550,9 @@
       if (savedKey) document.getElementById("apiKeyInput").value = savedKey;
       await checkGateway();
       await loadAdvisories();
+      await runPassKEval();
+      await loadHitlQueue();
+      await loadAuditTrail();
     })();
   </script>
 </body>

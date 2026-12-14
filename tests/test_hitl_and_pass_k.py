@@ -315,3 +315,22 @@ def test_evaluate_project_ingests_pass_k_score() -> None:
     )
     assert "Agent Reliability (pass^5)" in rendered
     assert "SLO `1.0`: **FAIL**" in rendered
+
+
+def test_workbench_exposes_hitl_queue_and_pass_k_badge(client: TestClient) -> None:
+    """Concierge Workbench UI includes the Supervisor HITL Queue, Audit Chain, and live pass^k badge."""
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.text
+    for marker in (
+        'id="passKPill"',
+        'id="panel-hitl"',
+        'id="stageWaHitlBtn"',
+        'id="hitlQueueList"',
+        'id="auditChainBadge"',
+        "/api/concierge/hitl/stage",
+        "/api/concierge/hitl/pending",
+        "/api/concierge/hitl/audit",
+        "/api/concierge/reliability/evaluate",
+    ):
+        assert marker in html, f"Missing workbench marker: {marker}"
