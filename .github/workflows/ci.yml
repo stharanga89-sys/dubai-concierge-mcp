@@ -23,9 +23,12 @@ jobs:
           cache: "pip"
 
       - name: Install pinned dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify Dockerfile @sha256 digest pin
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          grep -Eq '^FROM python:3\.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime$' Dockerfile
+          ! grep -Eq 'pip install --upgrade pip' Dockerfile
 
       - name: Verify zero-token GST dry-run
         run: python sheet_llm_bridge.py --sample --dry-run
@@ -45,3 +48,12 @@ jobs:
         run: |
           pytest -v tests/test_hitl_and_pass_k.py
           python reliability_evals.py --k 5 --min-pass-pow-k 1.0
+
+      - name: Run ENV=prod canary smoke check (/healthz, /readyz, X-Request-ID)
+        env:
+          ENV: prod
+          STAYSTANDARD_API_KEY: ss_prod_ci_canary_smoke_key_2026
+          ALLOWED_ORIGINS: https://concierge.staystandard.ae
+          DUBAI_USE_SAMPLE: "true"
+        run: |
+          python -c "from fastapi.testclient import TestClient; import concierge_mcp_gateway as g; c = TestClient(g.app); r1 = c.get('/healthz', headers={'X-Request-ID': 'canary-req-1'}); assert r1.status_code == 200 and r1.headers.get('x-request-id') == 'canary-req-1'; r2 = c.get('/readyz'); assert r2.status_code == 200 and r2.headers.get('x-request-id')"

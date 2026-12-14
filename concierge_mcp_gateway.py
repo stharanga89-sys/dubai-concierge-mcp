@@ -29,13 +29,24 @@ import os
 import secrets
 import signal
 import time
+import uuid
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -48,8 +59,6 @@ try:
 except ImportError:
     pass
 
-from typing import Any, Dict
-
 import hitl_governance as hitl
 import reliability_evals as rel_eval
 import sheet_llm_bridge as bridge
@@ -59,11 +68,38 @@ import whatsapp_drafter as wa_lib
 # ---------------------------------------------------------------------------
 # Structured Logging & Runtime Config (StayStandard DESIGN.md Conventions)
 # ---------------------------------------------------------------------------
+trace_id: ContextVar[str] = ContextVar("trace_id", default="-")
+TRACE_ID_CTX = trace_id
+
+
+class TraceIdLogFilter(logging.Filter):
+    """Inject active request trace_id from ContextVar into every log record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.trace_id = trace_id.get("-")
+        return True
+
+
+_old_log_record_factory = logging.getLogRecordFactory()
+
+
+def _trace_log_record_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
+    record = _old_log_record_factory(*args, **kwargs)
+    record.trace_id = trace_id.get("-")
+    return record
+
+
+logging.setLogRecordFactory(_trace_log_record_factory)
+
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
-    format='{"ts":"%(asctime)s","level":"%(levelname)s","logger":"%(name)s","msg":"%(message)s"}',
+    format='{"ts":"%(asctime)s","level":"%(levelname)s","logger":"%(name)s","trace_id":"%(trace_id)s","msg":"%(message)s"}',
 )
+_trace_filter = TraceIdLogFilter()
 logger = logging.getLogger("staystandard.concierge_intel")
+logger.addFilter(_trace_filter)
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(_trace_filter)
 
 ENV = os.getenv("ENV", "dev").strip().lower()
 API_KEY = os.getenv("STAYSTANDARD_API_KEY", "").strip()
@@ -657,8 +693,34 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type", "X-StayStandard-Key", "X-Request-ID"],
+    allow_headers=[
+        "Content-Type",
+        "X-StayStandard-Key",
+        "X-Request-ID",
+        "traceparent",
+    ],
+    expose_headers=["X-Request-ID"],
 )
+
+
+@app.middleware("http")
+async def request_id_trace_middleware(request: Request, call_next):
+    incoming_id = (request.headers.get("X-Request-ID") or "").strip()
+    if not incoming_id:
+        tp = (request.headers.get("traceparent") or "").strip()
+        parts = tp.split("-")
+        incoming_id = (
+            parts[1]
+            if len(parts) >= 3 and len(parts[1]) == 32
+            else uuid.uuid4().hex
+        )
+    token = trace_id.set(incoming_id)
+    try:
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = incoming_id
+        return response
+    finally:
+        trace_id.reset(token)
 
 
 @app.get("/healthz", tags=["probes"], include_in_schema=True)
