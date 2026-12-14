@@ -36,3 +36,12 @@ jobs:
           STAYSTANDARD_API_KEY: ss_ci_test_key_123456
           DUBAI_USE_SAMPLE: "true"
         run: pytest -v tests/test_gateway_evals.py
+
+      - name: Run Transactional HITL & pass^k Reliability Suite
+        env:
+          ENV: dev
+          STAYSTANDARD_API_KEY: ss_ci_test_key_123456
+          DUBAI_USE_SAMPLE: "true"
+        run: |
+          pytest -v tests/test_hitl_and_pass_k.py
+          python reliability_evals.py --k 5 --min-pass-pow-k 1.0

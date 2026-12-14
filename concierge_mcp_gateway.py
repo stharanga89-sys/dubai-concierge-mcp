@@ -48,6 +48,10 @@ try:
 except ImportError:
     pass
 
+from typing import Any, Dict
+
+import hitl_governance as hitl
+import reliability_evals as rel_eval
 import sheet_llm_bridge as bridge
 import venue_directory as venues_lib
 import whatsapp_drafter as wa_lib
@@ -126,6 +130,7 @@ class RuntimeState:
         self.cached_venues: List[venues_lib.VenueRecord] = []
         self.cached_venues_source: str = "uninitialized"
         self.cached_venues_at: float = 0.0
+        self.hitl_store: hitl.HITLStore = hitl.HITLStore()
 
 
 STATE = RuntimeState()
@@ -322,6 +327,30 @@ class WhatsAppDraftResponse(BaseModel):
     wa_me_url: str
 
 
+class HITLStageRequest(BaseModel):
+    action_type: str = Field(..., min_length=2, max_length=64)
+    payload: Dict[str, Any]
+    requested_by: str = Field(default="concierge-agent", min_length=1, max_length=120)
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
+    ttl_minutes: int = Field(default=hitl.DEFAULT_APPROVAL_TTL_MINUTES, ge=1, le=1440)
+
+
+class HITLDecisionRequest(BaseModel):
+    approve: bool
+    reviewer_id: str = Field(..., min_length=2, max_length=120)
+    decision_reason: Optional[str] = Field(default=None, max_length=500)
+    expected_payload_hash: Optional[str] = Field(default=None, max_length=64)
+
+
+class HITLExecuteRequest(BaseModel):
+    executor_id: str = Field(default="concierge-gateway", min_length=1, max_length=120)
+
+
+class PassKEvalRequest(BaseModel):
+    k: int = Field(default=3, ge=1, le=20)
+    slo_threshold: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
 # ---------------------------------------------------------------------------
 # Mountable StayStandard Router (`concierge_intel`)
 # ---------------------------------------------------------------------------
@@ -496,6 +525,107 @@ def draft_whatsapp_reply(payload: WhatsAppDraftRequest) -> WhatsAppDraftResponse
         use_llm=payload.use_llm,
     )
     return WhatsAppDraftResponse(**draft)
+
+
+@router.post(
+    "/hitl/stage",
+    operation_id="stage_concierge_action",
+    tags=["mcp-tools", "concierge-intel", "hitl-governance"],
+    summary="Idempotently stage a side-effect action (e.g. WhatsApp dispatch or VIP hold) for human supervisor approval.",
+)
+def stage_concierge_action(
+    payload: HITLStageRequest,
+    x_idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+) -> Dict[str, Any]:
+    eff_key = payload.idempotency_key or x_idempotency_key
+    return STATE.hitl_store.stage_action(
+        action_type=payload.action_type,
+        payload=payload.payload,
+        requested_by=payload.requested_by,
+        idempotency_key=eff_key,
+        ttl_minutes=payload.ttl_minutes,
+    )
+
+
+@router.get(
+    "/hitl/pending",
+    operation_id="list_pending_approvals",
+    tags=["mcp-tools", "concierge-intel", "hitl-governance"],
+    summary="List HITL approval records (auto-expiring stale GST proposals).",
+)
+def list_pending_approvals(
+    status_filter: Optional[str] = Query(
+        default="PENDING",
+        description="Filter by status (PENDING, APPROVED, REJECTED, EXPIRED, EXECUTED) or empty for all.",
+    ),
+) -> Dict[str, Any]:
+    eff_filter = status_filter.strip() if status_filter and status_filter.strip() else None
+    items = STATE.hitl_store.list_approvals(status_filter=eff_filter)
+    return {"count": len(items), "approvals": items}
+
+
+@router.post(
+    "/hitl/{approval_id}/decision",
+    operation_id="decide_concierge_action",
+    tags=["mcp-tools", "concierge-intel", "hitl-governance"],
+    summary="Atomically approve or reject a PENDING HITL action with optional SHA-256 payload hash verification.",
+)
+def decide_concierge_action(
+    approval_id: str, payload: HITLDecisionRequest
+) -> Dict[str, Any]:
+    try:
+        return STATE.hitl_store.decide_approval(
+            approval_id=approval_id,
+            approve=payload.approve,
+            reviewer_id=payload.reviewer_id,
+            decision_reason=payload.decision_reason,
+            expected_payload_hash=payload.expected_payload_hash,
+        )
+    except hitl.HITLError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.post(
+    "/hitl/{approval_id}/execute",
+    operation_id="execute_approved_action",
+    tags=["mcp-tools", "concierge-intel", "hitl-governance"],
+    summary="Execute an APPROVED HITL action atomically and record a hash-chained execution receipt.",
+)
+def execute_approved_action(
+    approval_id: str, payload: Optional[HITLExecuteRequest] = None
+) -> Dict[str, Any]:
+    executor_id = payload.executor_id if payload else "concierge-gateway"
+    try:
+        return STATE.hitl_store.execute_approved(
+            approval_id=approval_id,
+            executor_id=executor_id,
+        )
+    except hitl.HITLError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.get(
+    "/hitl/audit",
+    operation_id="get_hitl_audit_trail",
+    tags=["mcp-tools", "concierge-intel", "hitl-governance"],
+    summary="Return the tamper-evident SHA-256 hash-chained HITL audit trail and chain integrity status.",
+)
+def get_hitl_audit_trail() -> Dict[str, Any]:
+    return STATE.hitl_store.get_audit_trail()
+
+
+@router.post(
+    "/reliability/evaluate",
+    operation_id="run_pass_k_reliability_check",
+    tags=["mcp-tools", "concierge-intel", "reliability-evals"],
+    summary="Run the offline pass^k reliability benchmark across k perturbed trials per concierge scenario.",
+)
+def run_pass_k_reliability_check(
+    payload: Optional[PassKEvalRequest] = None,
+) -> Dict[str, Any]:
+    req = payload or PassKEvalRequest()
+    report = rel_eval.evaluate_pass_k(k=req.k, slo_threshold=req.slo_threshold)
+    return report.to_dict()
 
 
 # ---------------------------------------------------------------------------

@@ -32,6 +32,15 @@ import venue_directory as venues_lib  # noqa: E402
 AUTH_HEADERS = {"X-StayStandard-Key": gateway.EFFECTIVE_API_KEY}
 
 
+class _FrozenGatewayDateTime(datetime):
+    """Deterministic pre-expiry reference clock (2026-12-13 20:00 GST) for SAMPLE_ROWS HTTP evals."""
+
+    @classmethod
+    def now(cls, tz=None):  # type: ignore[override]
+        ref = datetime.fromisoformat("2026-12-13T20:00:00+04:00")
+        return ref.astimezone(tz) if tz is not None else ref.replace(tzinfo=None)
+
+
 @pytest.fixture(autouse=True)
 def reset_gateway_state(monkeypatch: pytest.MonkeyPatch) -> None:
     """Guarantee deterministic, isolated runtime state for every test."""
@@ -44,6 +53,7 @@ def reset_gateway_state(monkeypatch: pytest.MonkeyPatch) -> None:
     gateway.STATE.cached_venues_source = "uninitialized"
     gateway.STATE.cached_venues_at = 0.0
     monkeypatch.setattr(gateway, "USE_SAMPLE", True)
+    monkeypatch.setattr(gateway, "datetime", _FrozenGatewayDateTime)
 
 
 @pytest.fixture

@@ -24,3 +24,6 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+*.db
+hitl_audit_vault.db
