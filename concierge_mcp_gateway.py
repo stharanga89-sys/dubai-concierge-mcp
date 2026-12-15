@@ -705,7 +705,7 @@ app.add_middleware(
 
 @app.middleware("http")
 async def request_id_trace_middleware(request: Request, call_next):
-    incoming_id = (request.headers.get("X-Request-ID") or "").strip()
+    incoming_id = (request.headers.get("X-Request-ID") or "").strip()[:128]
     if not incoming_id:
         tp = (request.headers.get("traceparent") or "").strip()
         parts = tp.split("-")

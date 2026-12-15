@@ -14,7 +14,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application source & static Concierge Workbench UI
-COPY sheet_llm_bridge.py venue_directory.py whatsapp_drafter.py concierge_mcp_gateway.py .env.example ./
+COPY sheet_llm_bridge.py venue_directory.py whatsapp_drafter.py hitl_governance.py reliability_evals.py concierge_mcp_gateway.py .env.example ./
 COPY static ./static
 
 # Create dedicated non-root user and drop privileges
