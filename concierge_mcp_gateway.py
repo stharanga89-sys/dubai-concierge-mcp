@@ -24,11 +24,13 @@ Verify:
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import secrets
 import signal
 import time
+import urllib.parse
 import uuid
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -48,7 +50,7 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 try:
@@ -61,6 +63,7 @@ except ImportError:
 
 import hitl_governance as hitl
 import reliability_evals as rel_eval
+import security_shield as shield
 import sheet_llm_bridge as bridge
 import venue_directory as venues_lib
 import whatsapp_drafter as wa_lib
@@ -118,6 +121,9 @@ USE_SAMPLE = os.getenv("DUBAI_USE_SAMPLE", "false").strip().lower() in {
     "yes",
 }
 CACHE_TTL_SECONDS = int(os.getenv("ADVISORY_CACHE_TTL_SECONDS", "300"))
+SECURITY_SHIELD_MODE = os.getenv(
+    "SECURITY_SHIELD_MODE", shield.DEFAULT_SHIELD_MODE
+).strip().lower()
 
 
 def validate_security_config(
@@ -167,6 +173,9 @@ class RuntimeState:
         self.cached_venues_source: str = "uninitialized"
         self.cached_venues_at: float = 0.0
         self.hitl_store: hitl.HITLStore = hitl.HITLStore()
+        self.shield_store: shield.SecurityShieldAuditStore = (
+            shield.SecurityShieldAuditStore()
+        )
 
 
 STATE = RuntimeState()
@@ -650,6 +659,18 @@ def get_hitl_audit_trail() -> Dict[str, Any]:
     return STATE.hitl_store.get_audit_trail()
 
 
+@router.get(
+    "/security/audit",
+    operation_id="get_security_shield_audit_trail",
+    tags=["concierge-intel", "security-shield"],
+    summary="Return the tamper-evident SHA-256 hash-chained Step 0 Security Shield audit trail (zero raw PII stored).",
+)
+def get_security_shield_audit_trail(
+    limit: int = Query(default=100, ge=1, le=500),
+) -> Dict[str, Any]:
+    return STATE.shield_store.get_audit_trail(limit=limit)
+
+
 @router.post(
     "/reliability/evaluate",
     operation_id="run_pass_k_reliability_check",
@@ -689,6 +710,188 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+def _shield_should_inspect(path: str, method: str) -> bool:
+    if method.upper() == "OPTIONS":
+        return False
+    return path.startswith("/api/concierge") or path.startswith("/mcp")
+
+
+def _replace_request_body(request: Request, new_body: bytes) -> None:
+    request._body = new_body  # type: ignore[attr-defined]
+    sent = False
+
+    async def _receive() -> Dict[str, Any]:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": new_body, "more_body": False}
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    request._receive = _receive  # type: ignore[attr-defined]
+    new_headers = [
+        (k, v)
+        for (k, v) in request.scope.get("headers", [])
+        if k.lower() != b"content-length"
+    ]
+    new_headers.append((b"content-length", str(len(new_body)).encode("ascii")))
+    request.scope["headers"] = new_headers
+
+
+@app.middleware("http")
+async def step0_security_shield_middleware(request: Request, call_next):
+    path = request.url.path
+    method = request.method.upper()
+    if not _shield_should_inspect(path, method):
+        return await call_next(request)
+
+    active_trace = trace_id.get("-")
+    raw_qs = request.scope.get("query_string", b"")
+    qs_pairs = urllib.parse.parse_qsl(
+        raw_qs.decode("utf-8", errors="replace"), keep_blank_values=True
+    )
+    qs_res = shield.inspect_and_sanitize_value(
+        [[k, v] for (k, v) in qs_pairs]
+    )
+
+    raw_body = b""
+    body_is_json = False
+    body_res = shield.ShieldInspectionResult()
+    if method in {"POST", "PUT", "PATCH"}:
+        raw_body = await request.body()
+        if len(raw_body) > shield.MAX_INSPECT_BODY_BYTES:
+            return JSONResponse(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                content={
+                    "error": "payload_too_large",
+                    "max_bytes": shield.MAX_INSPECT_BODY_BYTES,
+                    "trace_id": active_trace,
+                },
+                headers={"X-Security-Shield": "blocked"},
+            )
+        if raw_body:
+            decoded = raw_body.decode("utf-8", errors="replace")
+            try:
+                parsed = json.loads(decoded)
+                body_is_json = True
+                body_res = shield.inspect_and_sanitize_value(parsed)
+            except json.JSONDecodeError:
+                body_res = shield.inspect_and_sanitize_value(decoded)
+
+    combined_blocked = qs_res.blocked or body_res.blocked
+    combined_redacted = qs_res.redacted or body_res.redacted
+    combined_rules = list(dict.fromkeys(qs_res.rule_ids + body_res.rule_ids))
+    combined_cats = list(dict.fromkeys(qs_res.categories + body_res.categories))
+    input_digest = shield.compute_input_sha256(raw_qs + b"\n" + raw_body)
+
+    if combined_blocked:
+        block_only_rules = [r for r in combined_rules if not r.startswith("SHIELD_PII_")]
+        block_only_cats = [c for c in combined_cats if c != "pii_redaction"]
+        action_label = "BLOCKED" if SECURITY_SHIELD_MODE != "audit" else "AUDIT_BLOCK"
+        audit_rec = STATE.shield_store.record_event(
+            action=action_label,
+            rule_ids=block_only_rules or combined_rules,
+            categories=block_only_cats or combined_cats,
+            route=path,
+            method=method,
+            trace_id=active_trace,
+            input_sha256=input_digest,
+        )
+        if SECURITY_SHIELD_MODE != "audit":
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={
+                    "error": "security_shield_blocked",
+                    "rule_ids": block_only_rules or combined_rules,
+                    "categories": block_only_cats or combined_cats,
+                    "trace_id": active_trace,
+                    "audit_event_id": audit_rec["event_id"],
+                },
+                headers={"X-Security-Shield": "blocked"},
+            )
+
+    if combined_redacted:
+        pii_rules = [r for r in combined_rules if r.startswith("SHIELD_PII_")]
+        STATE.shield_store.record_event(
+            action="REDACTED",
+            rule_ids=pii_rules or combined_rules,
+            categories=["pii_redaction"],
+            route=path,
+            method=method,
+            trace_id=active_trace,
+            input_sha256=input_digest,
+        )
+        if qs_res.redacted and isinstance(qs_res.sanitized_value, list):
+            clean_pairs = [
+                (str(pair[0]), str(pair[1]))
+                for pair in qs_res.sanitized_value
+                if isinstance(pair, list) and len(pair) == 2
+            ]
+            request.scope["query_string"] = urllib.parse.urlencode(
+                clean_pairs, doseq=True
+            ).encode("utf-8")
+            if hasattr(request, "_query_params"):
+                delattr(request, "_query_params")
+        if body_res.redacted and raw_body:
+            sanitized_bytes = (
+                json.dumps(body_res.sanitized_value, ensure_ascii=False).encode("utf-8")
+                if body_is_json
+                else str(body_res.sanitized_value).encode("utf-8")
+            )
+            _replace_request_body(request, sanitized_bytes)
+
+    response = await call_next(request)
+    shield_status = "sanitized" if combined_redacted else "pass"
+
+    # Belt-and-suspenders outbound PII redaction on non-audit JSON API responses
+    content_type = (response.headers.get("content-type") or "").lower()
+    if (
+        path.startswith("/api/concierge/")
+        and not path.endswith("/audit")
+        and "application/json" in content_type
+    ):
+        chunks = [chunk async for chunk in response.body_iterator]
+        resp_bytes = b"".join(chunks)
+        try:
+            resp_obj = json.loads(resp_bytes.decode("utf-8"))
+            out_res = shield.inspect_and_sanitize_value(resp_obj)
+            if out_res.redacted:
+                out_pii_rules = [
+                    r for r in out_res.rule_ids if r.startswith("SHIELD_PII_")
+                ]
+                STATE.shield_store.record_event(
+                    action="REDACTED_OUTBOUND",
+                    rule_ids=out_pii_rules or out_res.rule_ids,
+                    categories=["pii_redaction"],
+                    route=path,
+                    method=method,
+                    trace_id=active_trace,
+                    input_sha256=shield.compute_input_sha256(resp_bytes),
+                )
+                resp_bytes = json.dumps(
+                    out_res.sanitized_value, ensure_ascii=False
+                ).encode("utf-8")
+                shield_status = "sanitized"
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            pass
+
+        rebuilt_headers = {
+            k: v
+            for k, v in response.headers.items()
+            if k.lower() != "content-length"
+        }
+        rebuilt_headers["X-Security-Shield"] = shield_status
+        return Response(
+            content=resp_bytes,
+            status_code=response.status_code,
+            headers=rebuilt_headers,
+            media_type=response.media_type,
+        )
+
+    response.headers["X-Security-Shield"] = shield_status
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -699,7 +902,7 @@ app.add_middleware(
         "X-Request-ID",
         "traceparent",
     ],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-Security-Shield"],
 )
 
 
