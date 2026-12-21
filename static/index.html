@@ -534,6 +534,9 @@
           <span class="status-dot"></span>
           <span id="passKText">pass^5: —</span>
         </button>
+        <button id="copyMcpUrlBtn" type="button" class="status-pill clickable" title="Copy Streamable HTTP MCP Endpoint URL">
+          <span id="mcpUrlLabel">MCP: /mcp</span>
+        </button>
         <form id="keyForm" class="key-form" autocomplete="off">
           <input id="apiKeyInput" class="key-input" type="password" placeholder="X-StayStandard-Key (session)" aria-label="StayStandard API Key" />
           <button type="submit" class="btn btn-outline btn-sm">Connect</button>
@@ -545,6 +548,7 @@
   <main>
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="advisories" role="tab">Live GST Advisories</button>
+      <button class="tab-btn" data-tab="map" role="tab">Dubai Dining Map (MICHELIN)</button>
       <button class="tab-btn" data-tab="venues" role="tab">Venue Verifier (MICHELIN &amp; Nightlife)</button>
       <button class="tab-btn" data-tab="whatsapp" role="tab">WhatsApp Reply Drafter</button>
       <button class="tab-btn" data-tab="hitl" role="tab">Supervisor HITL &amp; pass^k</button>
@@ -564,6 +568,22 @@
         <span id="advMeta" class="meta-footer" style="margin: 0;"></span>
       </div>
       <div id="advisoryList" class="advisory-list"></div>
+    </section>
+
+    <!-- Panel 1B: Interactive Dubai Dining Map (MICHELIN 2026) -->
+    <section id="panel-map" class="panel">
+      <div class="toolbar" style="justify-content:space-between; margin-bottom:14px;">
+        <div style="font-size:13px; color:var(--ink-muted);">
+          Explore 26 verified <strong>MICHELIN Guide Dubai 2026</strong> venues on the interactive cartographic map, inspect menus &amp; dress codes, and stage VIP holds directly to HITL.
+        </div>
+        <a id="openFullMapLink" href="./dining-map.html" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Full-Screen Map ↗</a>
+      </div>
+      <iframe
+        id="diningMapFrame"
+        title="Dubai Restaurant Finder Interactive Dining Map"
+        src=""
+        style="width:100%; height:760px; border:none; border-radius:14px; background:transparent;"
+      ></iframe>
     </section>
 
     <!-- Panel 2: Venue Verifier -->
@@ -724,6 +744,19 @@
 
   <script>
     const SESSION_KEY_STORAGE = "staystandard_api_key";
+    const CLOUD_GATEWAY_URL = "https://dubai-concierge-mcp.stharanga89.workers.dev";
+    let gatewayBaseUrl = "";
+    let gatewayPublicRead = false;
+
+    function apiUrl(path) {
+      return (gatewayBaseUrl || "") + path;
+    }
+
+    function mcpEndpointUrl() {
+      if (gatewayBaseUrl) return gatewayBaseUrl + "/mcp";
+      if (window.location.protocol !== "file:") return window.location.origin + "/mcp";
+      return CLOUD_GATEWAY_URL + "/mcp";
+    }
 
     // Seeded fixtures for Graceful Preview Mode (GitHub Pages / offline static demo)
     const PREVIEW_ADVISORIES = [
@@ -913,24 +946,40 @@
     }
 
     async function checkGateway() {
-      if (window.location.protocol === "file:") {
-        liveGatewayAvailable = false;
-        setModeUI("preview", "Preview Mode (Static Sample Data)");
-        return;
+      const candidates = [];
+      if (window.location.protocol !== "file:") {
+        candidates.push({ base: "", label: "Live Gateway Connected" });
       }
-      try {
-        const res = await fetch("/healthz", { cache: "no-store" });
-        if (res.ok) {
-          liveGatewayAvailable = true;
-          if (getApiKey()) {
-            setModeUI("live", "Live Gateway Connected");
-          } else {
-            setModeUI("preview", "Gateway Ready · Enter Key (or Preview)");
+      candidates.push({ base: CLOUD_GATEWAY_URL, label: "Live Edge MCP Connected" });
+
+      for (const cand of candidates) {
+        try {
+          const res = await fetch(cand.base + "/healthz", { cache: "no-store" });
+          if (res.ok) {
+            const info = await res.json().catch(() => ({}));
+            if (info && info.status === "ok") {
+              liveGatewayAvailable = true;
+              gatewayBaseUrl = cand.base;
+              gatewayPublicRead = Boolean(info.public_read);
+              const mcpLbl = document.getElementById("mcpUrlLabel");
+              if (mcpLbl) mcpLbl.textContent = cand.base ? "MCP: Edge Live" : "MCP: /mcp";
+              const mapLink = document.getElementById("openFullMapLink");
+              if (mapLink) mapLink.href = cand.base ? "./dining-map.html" : "/dining-map";
+              if (getApiKey()) {
+                setModeUI("live", cand.label);
+              } else if (gatewayPublicRead) {
+                setModeUI("live", "Live Edge MCP · Read-Only (Enter Key for HITL)");
+              } else {
+                setModeUI("preview", "Gateway Ready · Enter Key (or Preview)");
+              }
+              return;
+            }
           }
-          return;
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
       liveGatewayAvailable = false;
+      gatewayBaseUrl = "";
+      gatewayPublicRead = false;
       setModeUI("preview", "Preview Mode (Sample Data)");
     }
 
@@ -939,17 +988,16 @@
       const importance = document.getElementById("advImportance").value.trim();
       const apiKey = getApiKey();
 
-      if (liveGatewayAvailable && apiKey) {
+      if (liveGatewayAvailable && (apiKey || gatewayPublicRead)) {
         try {
           const qs = new URLSearchParams();
           if (topic) qs.set("topic", topic);
           if (importance) qs.set("importance", importance);
-          const res = await fetch("/api/concierge/advisories?" + qs.toString(), {
-            headers: { "X-StayStandard-Key": apiKey }
-          });
+          const headers = apiKey ? { "X-StayStandard-Key": apiKey } : {};
+          const res = await fetch(apiUrl("/api/concierge/advisories?" + qs.toString()), { headers });
           if (res.ok) {
             const data = await res.json();
-            setModeUI("live", "Live Gateway Connected");
+            if (apiKey) setModeUI("live", gatewayBaseUrl ? "Live Edge MCP Connected" : "Live Gateway Connected");
             renderAdvisories(data.advisories, `${data.active_count} active · ${data.source} · ${data.dubai_time_gst}`);
             return;
           }
@@ -992,13 +1040,12 @@
 
     async function verifyVenue(venueName, dateGst) {
       const apiKey = getApiKey();
-      if (liveGatewayAvailable && apiKey) {
+      if (liveGatewayAvailable && (apiKey || gatewayPublicRead)) {
         try {
           const qs = new URLSearchParams({ venue_name: venueName });
           if (dateGst) qs.set("date_gst", dateGst);
-          const res = await fetch("/api/concierge/venues/verify?" + qs.toString(), {
-            headers: { "X-StayStandard-Key": apiKey }
-          });
+          const headers = apiKey ? { "X-StayStandard-Key": apiKey } : {};
+          const res = await fetch(apiUrl("/api/concierge/venues/verify?" + qs.toString()), { headers });
           if (res.ok) {
             const data = await res.json();
             renderVenueResult(data);
@@ -1072,7 +1119,7 @@
       const apiKey = getApiKey();
       if (liveGatewayAvailable && apiKey) {
         try {
-          const res = await fetch("/api/concierge/whatsapp/draft", {
+          const res = await fetch(apiUrl("/api/concierge/whatsapp/draft"), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -1177,14 +1224,13 @@
     async function runPassKEval() {
       const k = parseInt(document.getElementById("passKTrials").value, 10) || 5;
       const apiKey = getApiKey();
-      if (liveGatewayAvailable && apiKey) {
+      if (liveGatewayAvailable && (apiKey || gatewayPublicRead)) {
         try {
-          const res = await fetch("/api/concierge/reliability/evaluate", {
+          const headers = { "Content-Type": "application/json" };
+          if (apiKey) headers["X-StayStandard-Key"] = apiKey;
+          const res = await fetch(apiUrl("/api/concierge/reliability/evaluate"), {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-StayStandard-Key": apiKey
-            },
+            headers,
             body: JSON.stringify({ k, slo_threshold: 1.0 })
           });
           if (res.ok) {
@@ -1218,7 +1264,7 @@
       const apiKey = getApiKey();
       if (liveGatewayAvailable && apiKey) {
         try {
-          const res = await fetch("/api/concierge/hitl/stage", {
+          const res = await fetch(apiUrl("/api/concierge/hitl/stage"), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -1270,12 +1316,12 @@
       if (liveGatewayAvailable && apiKey) {
         try {
           const qs = new URLSearchParams({ status_filter: statusFilter });
-          const res = await fetch("/api/concierge/hitl/pending?" + qs.toString(), {
+          const res = await fetch(apiUrl("/api/concierge/hitl/pending?" + qs.toString()), {
             headers: { "X-StayStandard-Key": apiKey }
           });
           if (res.ok) {
             const data = await res.json();
-            renderHitlQueue(data.approvals || [], `${data.count} record(s) · Live SQLite HITL Vault`);
+            renderHitlQueue(data.approvals || [], `${data.count} record(s) · Live HITL Vault`);
             return;
           }
         } catch (_) {}
@@ -1298,7 +1344,7 @@
       document.getElementById("hitlQueueMeta").textContent = metaText;
       const container = document.getElementById("hitlQueueList");
       if (!items.length) {
-        container.innerHTML = `<p class="card-sub" style="margin:0;">No approval records match this filter. Stage a WhatsApp draft to test the supervisor gate.</p>`;
+        container.innerHTML = `<p class="card-sub" style="margin:0;">No approval records match this filter. Stage a WhatsApp draft or Dining Map VIP hold to test the supervisor gate.</p>`;
         return;
       }
       container.innerHTML = items.map(item => {
@@ -1338,6 +1384,7 @@
               ${p.venue_name ? `<strong>${escapeHtml(p.venue_name)}</strong>` : "<strong>Concierge Action</strong>"}
               ${p.guest_name ? ` · ${escapeHtml(p.guest_name)}` : ""}
               ${p.guest_phone ? ` (${escapeHtml(p.guest_phone)})` : ""}
+              ${p.date_gst ? ` · ${escapeHtml(p.date_gst)} ${escapeHtml(p.time_gst || "")}` : ""}
             </div>
             ${p.message_text ? `<div style="font-size:12.5px; color:var(--ink-muted); white-space:pre-wrap;">${escapeHtml(p.message_text.slice(0, 220))}${p.message_text.length > 220 ? "…" : ""}</div>` : ""}
             <div class="mono">SHA-256: ${escapeHtml(shortHash)}… · Expires: ${escapeHtml(item.expires_at_gst || "—")}</div>
@@ -1352,7 +1399,7 @@
       const apiKey = getApiKey();
       if (liveGatewayAvailable && apiKey) {
         try {
-          const res = await fetch(`/api/concierge/hitl/${encodeURIComponent(approvalId)}/decision`, {
+          const res = await fetch(apiUrl(`/api/concierge/hitl/${encodeURIComponent(approvalId)}/decision`), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -1393,7 +1440,7 @@
       const apiKey = getApiKey();
       if (liveGatewayAvailable && apiKey) {
         try {
-          const res = await fetch(`/api/concierge/hitl/${encodeURIComponent(approvalId)}/execute`, {
+          const res = await fetch(apiUrl(`/api/concierge/hitl/${encodeURIComponent(approvalId)}/execute`), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -1440,7 +1487,7 @@
       };
       if (liveGatewayAvailable && apiKey) {
         try {
-          const res = await fetch("/api/concierge/hitl/audit", {
+          const res = await fetch(apiUrl("/api/concierge/hitl/audit"), {
             headers: { "X-StayStandard-Key": apiKey }
           });
           if (res.ok) audit = await res.json();
@@ -1470,6 +1517,14 @@
       `).join("");
     }
 
+    function ensureDiningMapLoaded() {
+      const frame = document.getElementById("diningMapFrame");
+      if (frame && !frame.getAttribute("src")) {
+        const path = gatewayBaseUrl ? "./dining-map.html?embed=1" : "/dining-map?embed=1";
+        frame.setAttribute("src", path);
+      }
+    }
+
     // Tabs
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1477,7 +1532,60 @@
         document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "map") ensureDiningMapLoaded();
       });
+    });
+
+    // Cross-tab handoffs from embedded Dining Map iframe
+    window.addEventListener("message", async (ev) => {
+      const msg = ev.data || {};
+      if (msg.type === "staystandard:draft-whatsapp" && msg.venueName) {
+        document.getElementById("waVenue").value = msg.venueName;
+        document.getElementById("waRequest").value = `Please share dining details, dress code, and availability for ${msg.venueName}.`;
+        const waTab = document.querySelector('.tab-btn[data-tab="whatsapp"]');
+        if (waTab) waTab.click();
+      } else if (msg.type === "staystandard:hitl-staged") {
+        await loadHitlQueue();
+        await loadAuditTrail();
+      } else if (msg.type === "staystandard:stage-vip-hold" && msg.payload) {
+        const previewId = "hitl_vip_" + String(PREVIEW_HITL_QUEUE.length + 1).padStart(2, "0");
+        PREVIEW_HITL_QUEUE.unshift({
+          approval_id: previewId,
+          action_type: "vip_booking_hold",
+          risk_tier: "HIGH",
+          status: "PENDING",
+          payload_hash: "preview_" + Math.random().toString(16).slice(2, 18),
+          requested_by: "dining-map-ui",
+          created_at_gst: new Date().toISOString(),
+          expires_at_gst: "Preview TTL (+30m GST)",
+          reviewed_by: null,
+          execution_receipt: null,
+          payload: msg.payload.payload || {}
+        });
+        PREVIEW_AUDIT_EVENTS.push({
+          seq_id: PREVIEW_AUDIT_EVENTS.length + 1,
+          approval_id: previewId,
+          event_type: "STAGED",
+          actor: "dining-map-ui",
+          timestamp_gst: new Date().toISOString(),
+          record_hash: Math.random().toString(16).slice(2, 18).padEnd(64, "0")
+        });
+        await loadHitlQueue();
+        await loadAuditTrail();
+        const hitlTab = document.querySelector('.tab-btn[data-tab="hitl"]');
+        if (hitlTab) hitlTab.click();
+      }
+    });
+
+    document.getElementById("copyMcpUrlBtn").addEventListener("click", async () => {
+      const url = mcpEndpointUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url).catch(() => {});
+      }
+      const lbl = document.getElementById("mcpUrlLabel");
+      const prev = lbl.textContent;
+      lbl.textContent = "Copied MCP URL ✓";
+      setTimeout(() => { lbl.textContent = prev; }, 1600);
     });
 
     // Session-only API key storage
@@ -1548,11 +1656,23 @@
       document.getElementById("waDate").value = today;
       const savedKey = getApiKey();
       if (savedKey) document.getElementById("apiKeyInput").value = savedKey;
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.get("venue")) {
+        document.getElementById("waVenue").value = qp.get("venue");
+        document.getElementById("venueName").value = qp.get("venue");
+      }
       await checkGateway();
       await loadAdvisories();
       await runPassKEval();
       await loadHitlQueue();
       await loadAuditTrail();
+      if (window.location.hash === "#whatsapp") {
+        const waTab = document.querySelector('.tab-btn[data-tab="whatsapp"]');
+        if (waTab) waTab.click();
+      } else if (window.location.hash === "#map") {
+        const mapTab = document.querySelector('.tab-btn[data-tab="map"]');
+        if (mapTab) mapTab.click();
+      }
     })();
   </script>
 <!-- HITL Governance & Live pass^5 Widget -->
