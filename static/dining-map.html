@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StayStandard — Dubai Restaurant Finder &amp; Interactive Dining Map</title>
+  <meta name="description" content="Explore Dubai's finest MICHELIN-recognized restaurants on an interactive cartographic map connected live to the StayStandard Dubai Concierge MCP Gateway." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-alabaster: #FAF8F5;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F3EFE8;
+      --ink-charcoal: #141619;
+      --ink-muted: #5C626B;
+      --brass: #A68347;
+      --brass-hover: #8C6D37;
+      --brass-tint: rgba(166, 131, 71, 0.12);
+      --border-hairline: #E6E0D5;
+      --warn-bg: #FDF7EC;
+      --warn-border: #E5CFA2;
+      --warn-ink: #7A581B;
+      --ok-bg: #F1F6F2;
+      --ok-border: #CFE2D4;
+      --ok-ink: #275A37;
+      --crimson: #B83227;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --shadow-card: 0 2px 12px rgba(20, 22, 25, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg-alabaster);
+      color: var(--ink-charcoal);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.embedded {
+      background: transparent;
+    }
+
+    body.embedded .standalone-topbar {
+      display: none;
+    }
+
+    .standalone-topbar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-hairline);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--brass);
+      font-weight: 600;
+      display: block;
+    }
+
+    .brand h1 {
+      margin: 2px 0 0;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 21px;
+      font-weight: 600;
+      color: var(--ink-charcoal);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+    }
+
+    .pill.live {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-ink);
+    }
+
+    .pill.preview {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 18px 24px 44px;
+    }
+
+    body.embedded .wrap {
+      max-width: 100%;
+      padding: 0 0 18px;
+    }
+
+    /* Filter Toolbar */
+    .filter-shell {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .filter-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 220px;
+      max-width: 380px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 9px 12px 9px 34px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      background: var(--bg-alabaster);
+      color: var(--ink-charcoal);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--brass);
+      box-shadow: 0 0 0 3px var(--brass-tint);
+      background: var(--bg-card);
+    }
+
+    .quick-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .m-pill {
+      white-space: nowrap;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-alabaster);
+      color: var(--ink-muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .m-pill:hover {
+      border-color: var(--brass);
+      color: var(--ink-charcoal);
+    }
+
+    .m-pill.active {
+      background: var(--ink-charcoal);
+      border-color: var(--ink-charcoal);
+      color: #FFFFFF;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .filter-grid select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      background: var(--bg-alabaster);
+      color: var(--ink-charcoal);
+      font-family: inherit;
+      font-size: 12.5px;
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .map-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .map-cam-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+    }
+
+    .cam-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .cam-btn {
+      white-space: nowrap;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .cam-btn:hover { color: var(--ink-charcoal); background: var(--bg-subtle); }
+    .cam-btn.active {
+      background: var(--bg-subtle);
+      border-color: var(--border-hairline);
+      color: var(--ink-charcoal);
+      font-weight: 600;
+    }
+
+    .map-stage {
+      position: relative;
+      width: 100%;
+      height: 510px;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .map-stage:active { cursor: grabbing; }
+    .map-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    .map-legend {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 5px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--ink-charcoal);
+      pointer-events: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    .map-zoom-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 5;
+    }
+
+    .zoom-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--ink-charcoal);
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .zoom-btn:hover { border-color: var(--brass); color: var(--brass-hover); }
+
+    .map-tooltip {
+      position: absolute;
+      z-index: 15;
+      pointer-events: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      box-shadow: 0 4px 16px rgba(20, 22, 25, 0.12);
+      max-width: 240px;
+      display: none;
+    }
+
+    .map-dock {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 6;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--border-hairline);
+      border-radius: 11px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 6px 22px rgba(20, 22, 25, 0.10);
+    }
+
+    .map-dock.hidden { display: none; }
+
+    /* Directory Column */
+    .dir-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dir-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .venue-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: var(--shadow-card);
+    }
+
+    .venue-card:hover {
+      border-color: var(--brass);
+    }
+
+    .venue-card.selected {
+      border-color: var(--brass);
+      box-shadow: 0 0 0 2px var(--brass-tint);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--brass);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover { background: var(--brass-hover); }
+
+    .btn-outline {
+      background: var(--bg-card);
+      border-color: var(--border-hairline);
+      color: var(--ink-charcoal);
+    }
+
+    .btn-outline:hover { border-color: var(--brass); color: var(--brass-hover); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Full-Screen Profile Overlay */
+    .profile-shell {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .profile-shell.active { display: block; }
+    .explorer-shell.hidden { display: none; }
+
+    .profile-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-card);
+    }
+
+    .profile-hero-art {
+      height: 110px;
+      width: 100%;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .profile-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .profile-title {
+      margin: 6px 0 4px;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .quick-facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .fact-box {
+      background: var(--bg-alabaster);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+
+    .fact-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .fact-val {
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-top: 2px;
+      color: var(--ink-charcoal);
+    }
+
+    .mcp-live-strip {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      font-size: 12.5px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mcp-live-strip.verified {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-ink);
+    }
+
+    .profile-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 0 22px;
+      border-bottom: 1px solid var(--border-hairline);
+      overflow-x: auto;
+    }
+
+    .ptab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .ptab.active {
+      color: var(--ink-charcoal);
+      border-bottom-color: var(--brass);
+      font-weight: 600;
+    }
+
+    .profile-body {
+      padding: 20px 22px 26px;
+    }
+
+    .menu-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .menu-row:last-child { border-bottom: none; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .info-panel {
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--bg-alabaster);
+    }
+
+    .warn-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      font-size: 12.5px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .workspace { grid-template-columns: 1fr; }
+      .map-stage { height: 390px; }
+      .quick-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .wrap { padding: 12px 12px 32px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="standalone-topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-eyebrow">StayStandard · Live MCP Dining Atlas</span>
+        <h1>Dubai Restaurant Finder</h1>
+      </div>
+      <div class="topbar-actions">
+        <span id="gstBadge" class="pill mono">Dubai GST --:--</span>
+        <span id="mcpConnPill" class="pill preview">
+          <span class="dot"></span>
+          <span id="mcpConnText">Connecting MCP…</span>
+        </span>
+        <a href="./" class="btn btn-outline">← Concierge Workbench</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- EXPLORER VIEW -->
+    <div id="explorerView" class="explorer-shell">
+      <section class="filter-shell" aria-label="Dining map filters">
+        <div class="filter-top">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.3-4.3"></path>
+            </svg>
+            <input id="searchInput" type="search" placeholder="Search venue, chef, dish, or district…" aria-label="Search restaurants" />
+          </div>
+
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="liveSourceBadge" class="pill" style="font-size:11.5px;">Catalog: Loading…</span>
+            <button id="resetFiltersBtn" type="button" class="btn btn-outline" style="display:none; padding:6px 11px;">Reset Filters</button>
+          </div>
+        </div>
+
+        <div id="michelinQuickPills" class="quick-pills" role="group" aria-label="MICHELIN Distinction">
+          <button type="button" class="m-pill active" data-michelin="all">All 26 Venues</button>
+          <button type="button" class="m-pill" data-michelin="3 Stars">3 MICHELIN Stars</button>
+          <button type="button" class="m-pill" data-michelin="2 Stars">2 Stars</button>
+          <button type="button" class="m-pill" data-michelin="1 Star">1 Star</button>
+          <button type="button" class="m-pill" data-michelin="Bib Gourmand">Bib Gourmand</button>
+          <button type="button" class="m-pill" data-michelin="Green Star">Green Star</button>
+          <button type="button" class="m-pill" data-michelin="Selected">MICHELIN Selected</button>
+        </div>
+
+        <div class="filter-grid">
+          <select id="filterCuisine" aria-label="Filter by cuisine">
+            <option value="all">Cuisine: All</option>
+            <option value="Modern Indian">Modern Indian</option>
+            <option value="French & Mediterranean">French &amp; Med</option>
+            <option value="Japanese & Omakase">Japanese &amp; Omakase</option>
+            <option value="Middle Eastern & Emirati">Middle Eastern &amp; Emirati</option>
+            <option value="Contemporary European">Contemporary European</option>
+            <option value="Italian">Italian</option>
+            <option value="Seafood & Grill">Seafood &amp; Wood-Fire</option>
+            <option value="Scandinavian-Asian">Scandinavian-Asian</option>
+            <option value="Latin & Peruvian">Latin &amp; Peruvian</option>
+          </select>
+
+          <select id="filterLocation" aria-label="Filter by location">
+            <option value="all">Location: All Dubai</option>
+            <option value="Palm Jumeirah">Palm Jumeirah</option>
+            <option value="Downtown & Burj Khalifa">Downtown &amp; Burj Khalifa</option>
+            <option value="DIFC & Za'abeel">DIFC &amp; One Za'abeel</option>
+            <option value="Jumeirah & Bulgari Resort">Jumeirah &amp; Bulgari</option>
+            <option value="Dubai Marina & Al Sufouh">Marina, JLT &amp; Sufouh</option>
+            <option value="Al Quoz & Alserkal">Al Quoz &amp; Alserkal</option>
+            <option value="Dubai Hills">Dubai Hills</option>
+            <option value="Old Dubai & Creek Harbour">Old Dubai &amp; Creek</option>
+          </select>
+
+          <select id="filterBudget" aria-label="Filter by budget">
+            <option value="all">Budget: Any</option>
+            <option value="$$">$$ · Under AED 250</option>
+            <option value="$$$">$$$ · AED 250–600</option>
+            <option value="$$$$">$$$$ · AED 600–1,050</option>
+            <option value="$$$$$">$$$$$ · AED 1,100+</option>
+          </select>
+
+          <select id="filterMichelin" aria-label="Filter by MICHELIN recognition">
+            <option value="all">MICHELIN: All</option>
+            <option value="3 Stars">3 MICHELIN Stars</option>
+            <option value="2 Stars">2 MICHELIN Stars</option>
+            <option value="1 Star">1 MICHELIN Star</option>
+            <option value="Bib Gourmand">Bib Gourmand</option>
+            <option value="Green Star">MICHELIN Green Star</option>
+            <option value="Selected">MICHELIN Selected</option>
+          </select>
+
+          <select id="filterAtmosphere" aria-label="Filter by atmosphere">
+            <option value="all">Atmosphere: Any</option>
+            <option value="Chef's Counter & Intimate">Chef's Counter &amp; Intimate</option>
+            <option value="Iconic Skyline & Views">Iconic Skyline &amp; Views</option>
+            <option value="Romantic & Waterfront">Romantic &amp; Waterfront</option>
+            <option value="Vibrant & High-Energy">Vibrant &amp; High-Energy</option>
+            <option value="Casual Artisanal">Casual Artisanal</option>
+            <option value="Heritage & Cultural">Heritage &amp; Cultural</option>
+          </select>
+
+          <select id="filterSeating" aria-label="Filter by indoor or outdoor seating">
+            <option value="all">Seating: All Settings</option>
+            <option value="Indoor">Indoor Salon / Counter</option>
+            <option value="Outdoor">Outdoor Terrace / Pier</option>
+            <option value="Both">Both Indoor &amp; Outdoor</option>
+          </select>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <!-- Interactive Cartographic Map -->
+        <section class="map-card" aria-label="Interactive Dubai dining map">
+          <div class="map-cam-bar">
+            <div id="camStrip" class="cam-strip">
+              <button type="button" class="cam-btn active" data-cam="overview">Full Coast</button>
+              <button type="button" class="cam-btn" data-cam="palm">Palm Jumeirah</button>
+              <button type="button" class="cam-btn" data-cam="marina">Marina &amp; Pier</button>
+              <button type="button" class="cam-btn" data-cam="jumeirah">Jumeirah Coast</button>
+              <button type="button" class="cam-btn" data-cam="downtown">Downtown &amp; DIFC</button>
+              <button type="button" class="cam-btn" data-cam="creek">Creek &amp; Old Dubai</button>
+            </div>
+            <span id="pinCountReadout" class="mono" style="color:var(--ink-muted); white-space:nowrap;">26 pins</span>
+          </div>
+
+          <div id="mapStage" class="map-stage">
+            <canvas id="dubaiMapCanvas"></canvas>
+
+            <div class="map-legend">
+              <span><span class="legend-dot" style="background:#B83227"></span>1–3★</span>
+              <span><span class="legend-dot" style="background:#D97706"></span>Bib</span>
+              <span><span class="legend-dot" style="background:#275A37"></span>Green★</span>
+              <span><span class="legend-dot" style="background:#2563EB"></span>Selected</span>
+            </div>
+
+            <div class="map-zoom-controls">
+              <button id="zoomInBtn" type="button" class="zoom-btn" title="Zoom in" aria-label="Zoom in">+</button>
+              <button id="zoomOutBtn" type="button" class="zoom-btn" title="Zoom out" aria-label="Zoom out">−</button>
+              <button id="zoomResetBtn" type="button" class="zoom-btn" title="Reset camera" aria-label="Reset camera">⟲</button>
+            </div>
+
+            <div id="mapTooltip" class="map-tooltip"></div>
+
+            <div id="mapDock" class="map-dock hidden">
+              <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span id="dockBadge" class="badge"></span>
+                  <span id="dockBudget" class="mono" style="color:var(--ink-muted);"></span>
+                  <span id="dockSeating" style="font-size:12px; color:var(--ink-muted);"></span>
+                </div>
+                <div style="display:flex; align-items:baseline; gap:8px; margin-top:3px; min-width:0;">
+                  <strong id="dockTitle" style="font-family:'Playfair Display',Georgia,serif; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></strong>
+                  <span id="dockSub" style="font-size:12px; color:var(--ink-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
+                </div>
+              </div>
+              <button id="dockOpenBtn" type="button" class="btn btn-primary" style="white-space:nowrap;">Full Profile →</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Paginated Directory -->
+        <section class="dir-col" aria-label="Restaurant directory">
+          <div class="dir-header">
+            <span id="resultsSummary">Loading venues…</span>
+            <label style="display:inline-flex; align-items:center; gap:6px;">
+              <span>Sort</span>
+              <select id="sortSelect" style="padding:5px 8px; border:1px solid var(--border-hairline); border-radius:6px; background:var(--bg-card); font-size:12px;">
+                <option value="michelin">MICHELIN Tier</option>
+                <option value="price-asc">Budget: Low → High</option>
+                <option value="price-desc">Budget: High → Low</option>
+                <option value="name">Name (A–Z)</option>
+              </select>
+            </label>
+          </div>
+          <div id="cardsContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
+          <nav id="paginationBar" class="pagination" aria-label="Directory pages">
+            <button id="prevPageBtn" type="button" class="btn btn-outline" style="padding:5px 11px;">← Prev</button>
+            <span id="pageIndicator" class="mono">Page 1 / 1</span>
+            <button id="nextPageBtn" type="button" class="btn btn-outline" style="padding:5px 11px;">Next →</button>
+          </nav>
+        </section>
+      </div>
+    </div>
+
+    <!-- FULL-SCREEN PROFILE VIEW -->
+    <article id="profileView" class="profile-shell" aria-label="Full-screen restaurant profile">
+      <div class="profile-nav">
+        <button id="profileBackBtn" type="button" class="btn btn-outline">← Back to Interactive Map</button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button id="profilePrevBtn" type="button" class="btn btn-outline" style="padding:6px 11px;">← Prev</button>
+          <span id="profileIndexReadout" class="mono" style="color:var(--ink-muted);">1 / 26</span>
+          <button id="profileNextBtn" type="button" class="btn btn-outline" style="padding:6px 11px;">Next →</button>
+          <button id="profileExpandBtn" type="button" class="btn btn-outline" style="padding:6px 11px;">⛶ Full Screen</button>
+        </div>
+      </div>
+
+      <div id="profileArtBanner" class="profile-hero-art"></div>
+
+      <div class="profile-head">
+        <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px;">
+          <div>
+            <div id="profileBadges" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
+            <h2 id="profileName" class="profile-title"></h2>
+            <div id="profileAddress" style="font-size:13px; color:var(--ink-muted);"></div>
+          </div>
+          <div style="text-align:right;">
+            <div id="profileBudget" class="mono" style="font-size:14px; font-weight:600;"></div>
+            <div id="profileOpenStatus" style="font-size:12.5px; font-weight:600; margin-top:2px;"></div>
+          </div>
+        </div>
+
+        <p id="profileSummary" style="margin:12px 0 0; font-size:13.5px; color:var(--ink-charcoal); line-height:1.6;"></p>
+
+        <div id="profileQuickFacts" class="quick-facts"></div>
+
+        <!-- Live MCP Verification & Concierge Actions Strip -->
+        <div id="mcpLiveStrip" class="mcp-live-strip">
+          <div id="mcpVerifyText">Checking live MICHELIN Guide Dubai 2026 via MCP…</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="handoffWaBtn" type="button" class="btn btn-outline" style="padding:6px 12px;">Draft WhatsApp for Venue</button>
+            <button id="quickStageHoldBtn" type="button" class="btn btn-primary" style="padding:6px 12px;">Stage VIP Hold (HITL)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="profile-tabs" role="tablist">
+        <button type="button" class="ptab active" data-ptab="menu">Menu &amp; Pricing</button>
+        <button type="button" class="ptab" data-ptab="hours">Opening Hours &amp; Access</button>
+        <button type="button" class="ptab" data-ptab="dress">Dress Code &amp; Policies</button>
+        <button type="button" class="ptab" data-ptab="reserve">Reservations &amp; HITL Hold</button>
+      </div>
+
+      <div id="profileTabContent" class="profile-body"></div>
+    </article>
+  </div>
+
+  <script>
+    (() => {
+      const CLOUD_GATEWAY_URL = "https://dubai-concierge-mcp.stharanga89.workers.dev";
+      const SESSION_KEY_STORAGE = "staystandard_api_key";
+      const GATEWAY_URL_STORAGE = "staystandard_gateway_url";
+
+      const params = new URLSearchParams(window.location.search);
+      const isEmbedded = params.get("embed") === "1";
+      if (isEmbedded) document.body.classList.add("embedded");
+
+      const MICHELIN_RANK = { "3 Stars": 1, "2 Stars": 2, "1 Star": 3, "Green Star": 4, "Bib Gourmand": 5, "Selected": 6 };
+      const MICHELIN_COLORS = {
+        "3 Stars": { fill: "#B83227", label: "3★", bg: "rgba(184,50,39,0.12)", text: "#B83227" },
+        "2 Stars": { fill: "#B83227", label: "2★", bg: "rgba(184,50,39,0.12)", text: "#B83227" },
+        "1 Star": { fill: "#B83227", label: "1★", bg: "rgba(184,50,39,0.12)", text: "#B83227" },
+        "Green Star": { fill: "#275A37", label: "G★", bg: "rgba(39,90,55,0.13)", text: "#275A37" },
+        "Bib Gourmand": { fill: "#D97706", label: "B", bg: "rgba(217,119,6,0.14)", text: "#92400E" },
+        "Selected": { fill: "#2563EB", label: "M", bg: "rgba(37,99,235,0.12)", text: "#1D4ED8" }
+      };
+
+      const CAMERA_PRESETS = {
+        overview: { lat: 25.172, lng: 55.228, zoom: 1.0 },
+        palm:     { lat: 25.122, lng: 55.128, zoom: 2.8 },
+        marina:   { lat: 25.102, lng: 55.158, zoom: 2.5 },
+        jumeirah: { lat: 25.198, lng: 55.232, zoom: 2.3 },
+        downtown: { lat: 25.209, lng: 55.279, zoom: 3.1 },
+        creek:    { lat: 25.235, lng: 55.318, zoom: 2.2 }
+      };
+
+      const DUBAI_COASTLINE = [
+        [25.042, 55.085], [25.056, 55.112], [25.074, 55.129], [25.088, 55.141],
+        [25.103, 55.151], [25.119, 55.168], [25.134, 55.183], [25.142, 55.188],
+        [25.162, 55.205], [25.182, 55.223], [25.191, 55.232], [25.205, 55.240],
+        [25.217, 55.250], [25.233, 55.254], [25.242, 55.264], [25.256, 55.274],
+        [25.266, 55.291], [25.272, 55.301], [25.284, 55.332], [25.290, 55.375],
+        [25.035, 55.375], [25.035, 55.085]
+      ];
+      const DUBAI_CREEK_PATH = [
+        [25.268, 55.292], [25.264, 55.299], [25.256, 55.309], [25.243, 55.321],
+        [25.226, 55.333], [25.208, 55.342], [25.193, 55.324], [25.188, 55.292],
+        [25.186, 55.273], [25.187, 55.255], [25.192, 55.239]
+      ];
+      const SHEIKH_ZAYED_E11 = [
+        [25.055, 55.127], [25.080, 55.148], [25.110, 55.178], [25.140, 55.214],
+        [25.172, 55.246], [25.196, 55.269], [25.216, 55.279], [25.232, 55.288], [25.252, 55.304]
+      ];
+      const AL_KHAIL_E44 = [
+        [25.055, 55.182], [25.095, 55.222], [25.125, 55.246], [25.165, 55.274],
+        [25.192, 55.302], [25.220, 55.328]
+      ];
+      const DISTRICT_LABELS = [
+        { name: "ARABIAN GULF", lat: 25.195, lng: 55.145, sea: true },
+        { name: "Palm Jumeirah", lat: 25.118, lng: 55.126 },
+        { name: "Dubai Marina", lat: 25.079, lng: 55.138 },
+        { name: "JLT", lat: 25.066, lng: 55.152 },
+        { name: "Madinat Jumeirah", lat: 25.131, lng: 55.188 },
+        { name: "Jumeirah", lat: 25.207, lng: 55.247 },
+        { name: "Al Quoz", lat: 25.144, lng: 55.232 },
+        { name: "Dubai Hills", lat: 25.106, lng: 55.248 },
+        { name: "Downtown Dubai", lat: 25.195, lng: 55.276 },
+        { name: "DIFC", lat: 25.213, lng: 55.284 },
+        { name: "Al Fahidi · Old Dubai", lat: 25.262, lng: 55.302 },
+        { name: "Creek Harbour", lat: 25.206, lng: 55.347 }
+      ];
+
+      const DAY_KEYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+      const state = {
+        restaurants: [],
+        gatewayBase: "",
+        gatewayMode: "loading",
+        search: "",
+        cuisine: "all",
+        location: "all",
+        budget: "all",
+        michelin: "all",
+        atmosphere: "all",
+        seating: "all",
+        sort: "michelin",
+        page: 1,
+        pageSize: 4,
+        selectedId: null,
+        hoveredId: null,
+        viewMode: "explorer",
+        profileTab: "menu",
+        activeCam: "overview",
+        camera: { lat: 25.172, lng: 55.228, zoom: 1.0 },
+        animFrame: null,
+        screenPins: [],
+        liveVerifyCache: {},
+        reservationReceipt: null
+      };
+
+      function getApiKey() {
+        return sessionStorage.getItem(SESSION_KEY_STORAGE) || "";
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function foldText(str) {
+        return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      }
+
+      function getDubaiNow() {
+        const now = new Date();
+        return new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 4 * 3600000);
+      }
+
+      function getOpenStatus(venue) {
+        const gst = getDubaiNow();
+        const dayIdx = gst.getDay();
+        const dayKey = DAY_KEYS[dayIdx];
+        const todayStr = (venue.hours || {})[dayKey] || "";
+        if (todayStr.toLowerCase().includes("closed")) {
+          return { open: false, label: `Closed today (${dayKey} dark day)`, short: "Closed today" };
+        }
+        const mins = gst.getHours() * 60 + gst.getMinutes();
+        const w = venue.openWindow;
+        if (w && w.days.includes(dayIdx) && mins >= w.start && mins <= w.end) {
+          return { open: true, label: `Open now · ${todayStr}`, short: "Open now" };
+        }
+        return { open: false, label: `Today (${dayKey}): ${todayStr}`, short: todayStr.split(",")[0] || "Check hours" };
+      }
+
+      function updateClock() {
+        const gst = getDubaiNow();
+        const hh = String(gst.getHours()).padStart(2, "0");
+        const mm = String(gst.getMinutes()).padStart(2, "0");
+        const el = document.getElementById("gstBadge");
+        if (el) el.textContent = `Dubai ${DAY_KEYS[gst.getDay()]} ${hh}:${mm} GST`;
+      }
+
+      async function detectLiveGateway() {
+        const customUrl = (sessionStorage.getItem(GATEWAY_URL_STORAGE) || "").replace(/\/+$/, "");
+        const candidates = [];
+        if (customUrl) candidates.push({ base: customUrl, label: "Custom MCP Gateway" });
+        if (window.location.protocol !== "file:") {
+          candidates.push({ base: "", label: "Local FastAPI MCP Gateway" });
+        }
+        candidates.push({ base: CLOUD_GATEWAY_URL, label: "Live Cloudflare Edge MCP" });
+
+        for (const cand of candidates) {
+          try {
+            const res = await fetch(`${cand.base}/healthz`, { cache: "no-store" });
+            if (res.ok) {
+              const data = await res.json().catch(() => ({}));
+              if (data && data.status === "ok") {
+                state.gatewayBase = cand.base;
+                state.gatewayMode = "live";
+                const pill = document.getElementById("mcpConnPill");
+                const txt = document.getElementById("mcpConnText");
+                if (pill) pill.className = "pill live";
+                if (txt) txt.textContent = `${cand.label} Connected`;
+                return;
+              }
+            }
+          } catch (_) {}
+        }
+        state.gatewayBase = "";
+        state.gatewayMode = "offline";
+        const pill = document.getElementById("mcpConnPill");
+        const txt = document.getElementById("mcpConnText");
+        if (pill) pill.className = "pill preview";
+        if (txt) txt.textContent = "Static Atlas Mode";
+      }
+
+      async function loadCatalog() {
+        const badge = document.getElementById("liveSourceBadge");
+        // 1. Try live MCP gateway REST route
+        if (state.gatewayMode === "live") {
+          try {
+            const headers = {};
+            const key = getApiKey();
+            if (key) headers["X-StayStandard-Key"] = key;
+            const res = await fetch(`${state.gatewayBase}/api/concierge/restaurants`, { headers });
+            if (res.ok) {
+              const payload = await res.json();
+              if (Array.isArray(payload.restaurants) && payload.restaurants.length) {
+                state.restaurants = payload.restaurants;
+                state.selectedId = state.restaurants[0].id;
+                badge.className = "pill live";
+                badge.textContent = `Live MCP · ${payload.count} Venues (${payload.michelin_live_rows || 122} MICHELIN synced)`;
+                return;
+              }
+            }
+          } catch (_) {}
+        }
+
+        // 2. Fallback to static JSON published alongside dining-map.html
+        const staticUrls = ["./restaurants_dubai_2026.json", "/static/restaurants_dubai_2026.json"];
+        for (const u of staticUrls) {
+          try {
+            const res = await fetch(u);
+            if (res.ok) {
+              state.restaurants = await res.json();
+              state.selectedId = state.restaurants[0]?.id || null;
+              badge.className = "pill preview";
+              badge.textContent = `Bundled MICHELIN 2026 Atlas · ${state.restaurants.length} Venues`;
+              return;
+            }
+          } catch (_) {}
+        }
+      }
+
+      function getFiltered() {
+        const q = foldText(state.search.trim());
+        const list = state.restaurants.filter((r) => {
+          if (state.cuisine !== "all" && r.cuisine !== state.cuisine) return false;
+          if (state.location !== "all" && r.locationGroup !== state.location) return false;
+          if (state.budget !== "all" && r.budget !== state.budget) return false;
+          if (state.michelin !== "all" && r.michelin !== state.michelin) return false;
+          if (state.atmosphere !== "all" && r.atmosphere !== state.atmosphere) return false;
+          if (state.seating !== "all") {
+            if (state.seating === "Indoor" && r.seating !== "Indoor") return false;
+            if (state.seating === "Outdoor" && r.seating !== "Outdoor" && r.seating !== "Both") return false;
+            if (state.seating === "Both" && r.seating !== "Both") return false;
+          }
+          if (q) {
+            const hay = foldText(`${r.name} ${r.cuisine} ${r.cuisineDetail} ${r.locationGroup} ${r.venueAddress} ${r.chef} ${r.michelin} ${(r.menu || []).map(m => m.name).join(" ")}`);
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (state.sort === "price-asc") return a.avgAed - b.avgAed;
+          if (state.sort === "price-desc") return b.avgAed - a.avgAed;
+          if (state.sort === "name") return a.name.localeCompare(b.name);
+          const d = (MICHELIN_RANK[a.michelin] || 9) - (MICHELIN_RANK[b.michelin] || 9);
+          return d !== 0 ? d : b.avgAed - a.avgAed;
+        });
+        return list;
+      }
+
+      function activeFilterCount() {
+        let c = 0;
+        if (state.search.trim()) c++;
+        for (const k of ["cuisine", "location", "budget", "michelin", "atmosphere", "seating"]) {
+          if (state[k] !== "all") c++;
+        }
+        return c;
+      }
+
+      // =========================================================================
+      // CANVAS MAP RENDERER (Alabaster & Aegean Cartographic Palette)
+      // =========================================================================
+      const canvas = document.getElementById("dubaiMapCanvas");
+      const ctx = canvas.getContext("2d");
+
+      function projectLatLng(lat, lng, w, h) {
+        const cosLat = Math.cos((25.18 * Math.PI) / 180);
+        const baseScale = Math.min(w / (0.267 * cosLat), h / 0.230) * 0.92;
+        const scale = baseScale * state.camera.zoom;
+        return {
+          x: w * 0.5 + (lng - state.camera.lng) * cosLat * scale,
+          y: h * 0.48 - (lat - state.camera.lat) * scale
+        };
+      }
+
+      function unprojectDelta(dx, dy, w, h) {
+        const cosLat = Math.cos((25.18 * Math.PI) / 180);
+        const baseScale = Math.min(w / (0.267 * cosLat), h / 0.230) * 0.92;
+        const scale = baseScale * state.camera.zoom;
+        return { dLat: dy / scale, dLng: -dx / (scale * cosLat) };
+      }
+
+      function resolveCollisions(raw) {
+        const pts = raw.map(p => ({ ...p, sx: p.ax, sy: p.ay }));
+        for (let iter = 0; iter < 5; iter++) {
+          for (let i = 0; i < pts.length; i++) {
+            for (let j = i + 1; j < pts.length; j++) {
+              const dx = pts[j].sx - pts[i].sx;
+              const dy = pts[j].sy - pts[i].sy;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 22) {
+                const ang = dist > 0.01 ? Math.atan2(dy, dx) : (i + j) * 1.1;
+                const push = (22 - dist) * 0.5;
+                pts[i].sx -= Math.cos(ang) * push;
+                pts[i].sy -= Math.sin(ang) * push;
+                pts[j].sx += Math.cos(ang) * push;
+                pts[j].sy += Math.sin(ang) * push;
+              }
+            }
+          }
+        }
+        return pts;
+      }
+
+      function drawMap() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const w = Math.max(260, rect.width);
+        const h = Math.max(260, rect.height);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // Arabian Gulf
+        ctx.fillStyle = "#DCE9F3";
+        ctx.fillRect(0, 0, w, h);
+
+        // Coastal contours
+        ctx.strokeStyle = "rgba(37, 99, 235, 0.10)";
+        ctx.lineWidth = 1;
+        for (const off of [-0.012, -0.024]) {
+          ctx.beginPath();
+          DUBAI_COASTLINE.slice(0, 19).forEach(([lat, lng], i) => {
+            const p = projectLatLng(lat + off * 0.5, lng + off, w, h);
+            if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+        }
+
+        // Mainland
+        ctx.fillStyle = "#F5F1E9";
+        ctx.strokeStyle = "#C5D2DF";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        DUBAI_COASTLINE.forEach(([lat, lng], i) => {
+          const p = projectLatLng(lat, lng, w, h);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Palm Jumeirah
+        const base = projectLatLng(25.104, 55.150, w, h);
+        const tip = projectLatLng(25.128, 55.121, w, h);
+        const ctr = projectLatLng(25.118, 55.133, w, h);
+        ctx.save();
+        ctx.strokeStyle = "#F5F1E9";
+        ctx.lineCap = "round";
+        ctx.lineWidth = Math.max(4, 7 * state.camera.zoom);
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+        const ux = tip.x - base.x, uy = tip.y - base.y, len = Math.hypot(ux, uy) || 1;
+        const nx = -uy / len, ny = ux / len;
+        ctx.lineWidth = Math.max(1.6, 2.5 * state.camera.zoom);
+        for (let i = 1; i <= 7; i++) {
+          const t = 0.24 + (i / 8) * 0.68;
+          const ax = base.x + ux * t, ay = base.y + uy * t;
+          const span = len * (0.48 - Math.abs(t - 0.56) * 0.36);
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            ctx.quadraticCurveTo(ax + nx * side * span * 0.65, ay + ny * side * span * 0.65, ax + nx * side * span, ay + ny * side * span);
+            ctx.stroke();
+          }
+        }
+        const ang = Math.atan2(uy, ux);
+        ctx.lineWidth = Math.max(3, 5 * state.camera.zoom);
+        ctx.beginPath(); ctx.arc(ctr.x, ctr.y, len * 0.66, ang - 1.38, ang + 1.38); ctx.stroke();
+
+        // Jumeirah Bay & Burj Al Arab islands
+        const jb1 = projectLatLng(25.209, 55.239, w, h), jb2 = projectLatLng(25.215, 55.231, w, h);
+        ctx.lineWidth = Math.max(3, 5 * state.camera.zoom);
+        ctx.beginPath(); ctx.moveTo(jb1.x, jb1.y); ctx.lineTo(jb2.x, jb2.y); ctx.stroke();
+        const ba = projectLatLng(25.1415, 55.185, w, h);
+        ctx.fillStyle = "#F5F1E9";
+        ctx.beginPath(); ctx.arc(ba.x, ba.y, Math.max(3, 4.5 * state.camera.zoom), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Dubai Creek & Water Canal
+        ctx.save();
+        ctx.strokeStyle = "#DCE9F3";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = Math.max(3.5, 6.5 * state.camera.zoom);
+        ctx.beginPath();
+        DUBAI_CREEK_PATH.forEach(([lat, lng], i) => {
+          const p = projectLatLng(lat, lng, w, h);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+        const lag = projectLatLng(25.212, 55.337, w, h);
+        ctx.fillStyle = "#DCE9F3";
+        ctx.beginPath(); ctx.ellipse(lag.x, lag.y, Math.max(8, 16 * state.camera.zoom), Math.max(5, 10 * state.camera.zoom), -0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Roads
+        const drawRoad = (pts, stroke, lw) => {
+          ctx.save(); ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          pts.forEach(([lat, lng], i) => {
+            const p = projectLatLng(lat, lng, w, h);
+            if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke(); ctx.restore();
+        };
+        drawRoad(SHEIKH_ZAYED_E11, "rgba(166, 131, 71, 0.34)", 1.6);
+        drawRoad(AL_KHAIL_E44, "rgba(92, 98, 107, 0.20)", 1.2);
+
+        // District Labels
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        DISTRICT_LABELS.forEach((lbl) => {
+          const p = projectLatLng(lbl.lat, lbl.lng, w, h);
+          if (p.x < -30 || p.x > w + 30 || p.y < -20 || p.y > h + 20) return;
+          ctx.font = lbl.sea ? "600 12px Inter, sans-serif" : "500 12px Inter, sans-serif";
+          ctx.fillStyle = lbl.sea ? "rgba(30, 64, 115, 0.36)" : "rgba(20, 22, 25, 0.62)";
+          ctx.fillText(lbl.name, p.x, p.y);
+        });
+        ctx.restore();
+
+        // Pins
+        const filtered = getFiltered();
+        const rawPins = filtered.map(v => {
+          const p = projectLatLng(v.lat, v.lng, w, h);
+          return { venue: v, ax: p.x, ay: p.y };
+        });
+        const resolved = resolveCollisions(rawPins);
+        resolved.sort((a, b) => ((a.venue.id === state.selectedId ? 2 : 0) + (a.venue.id === state.hoveredId ? 1 : 0)) - ((b.venue.id === state.selectedId ? 2 : 0) + (b.venue.id === state.hoveredId ? 1 : 0)));
+        state.screenPins = resolved;
+
+        resolved.forEach(({ venue, ax, ay, sx, sy }) => {
+          const isSel = venue.id === state.selectedId;
+          const isHov = venue.id === state.hoveredId;
+          const st = MICHELIN_COLORS[venue.michelin] || MICHELIN_COLORS["Selected"];
+          if (Math.hypot(sx - ax, sy - ay) > 3) {
+            ctx.save(); ctx.strokeStyle = "rgba(20,22,25,0.28)"; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(sx, sy); ctx.stroke(); ctx.restore();
+          }
+          const r = isSel ? 14 : isHov ? 12.5 : 10.5;
+          if (isSel || isHov) {
+            ctx.save(); ctx.fillStyle = st.fill; ctx.globalAlpha = isSel ? 0.24 : 0.16;
+            ctx.beginPath(); ctx.arc(sx, sy, r + 6, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+          }
+          ctx.save();
+          ctx.fillStyle = st.fill;
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = isSel ? 2.5 : 1.8;
+          ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "700 12px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(st.label, sx, sy + 0.5);
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      function animateCam(lat, lng, zoom) {
+        if (state.animFrame) cancelAnimationFrame(state.animFrame);
+        const sLat = state.camera.lat, sLng = state.camera.lng, sZoom = state.camera.zoom;
+        const t0 = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - t0) / 340);
+          const e = 1 - Math.pow(1 - p, 3);
+          state.camera.lat = sLat + (lat - sLat) * e;
+          state.camera.lng = sLng + (lng - sLng) * e;
+          state.camera.zoom = sZoom + (zoom - sZoom) * e;
+          drawMap();
+          if (p < 1) state.animFrame = requestAnimationFrame(step);
+          else state.animFrame = null;
+        }
+        state.animFrame = requestAnimationFrame(step);
+      }
+
+      function badgeHtml(michelin) {
+        const s = MICHELIN_COLORS[michelin] || MICHELIN_COLORS["Selected"];
+        return `<span class="badge" style="background:${s.bg};color:${s.text}">${escapeHtml(michelin)}</span>`;
+      }
+
+      function renderDock(filtered) {
+        const dock = document.getElementById("mapDock");
+        if (!filtered.length) { dock.classList.add("hidden"); return; }
+        let v = filtered.find(x => x.id === state.selectedId);
+        if (!v) { v = filtered[0]; state.selectedId = v.id; }
+        dock.classList.remove("hidden");
+        const s = MICHELIN_COLORS[v.michelin] || MICHELIN_COLORS["Selected"];
+        const b = document.getElementById("dockBadge");
+        b.textContent = v.michelin; b.style.background = s.bg; b.style.color = s.text;
+        document.getElementById("dockBudget").textContent = `${v.budget} · ~AED ${v.avgAed.toLocaleString()}`;
+        document.getElementById("dockSeating").textContent = `· ${v.seating === "Both" ? "Indoor & Outdoor" : v.seating}`;
+        document.getElementById("dockTitle").textContent = v.name;
+        document.getElementById("dockSub").textContent = `${v.cuisine} · ${v.locationGroup}`;
+      }
+
+      function renderDirectory(filtered) {
+        document.getElementById("pinCountReadout").textContent = `${filtered.length} ${filtered.length === 1 ? "pin" : "pins"}`;
+        document.getElementById("resultsSummary").textContent = filtered.length === state.restaurants.length
+          ? `Showing all ${state.restaurants.length} MICHELIN Guide 2026 venues`
+          : `${filtered.length} of ${state.restaurants.length} matching venues`;
+        document.getElementById("resetFiltersBtn").style.display = activeFilterCount() ? "inline-flex" : "none";
+
+        const container = document.getElementById("cardsContainer");
+        if (!filtered.length) {
+          container.innerHTML = `<div class="venue-card" style="text-align:center; padding:26px;"><strong>No restaurants match this filter combination</strong><p style="font-size:12.5px; color:var(--ink-muted); margin:6px 0 12px;">Broaden cuisine, budget, MICHELIN tier, or seating filters.</p><button id="emptyResetBtn" type="button" class="btn btn-primary">Reset Filters</button></div>`;
+          document.getElementById("emptyResetBtn").addEventListener("click", resetFilters);
+          document.getElementById("paginationBar").style.display = "none";
+          return;
+        }
+
+        document.getElementById("paginationBar").style.display = "flex";
+        const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+        state.page = Math.min(Math.max(1, state.page), totalPages);
+        const pageItems = filtered.slice((state.page - 1) * state.pageSize, state.page * state.pageSize);
+
+        container.innerHTML = pageItems.map(r => {
+          const open = getOpenStatus(r);
+          return `
+            <article class="venue-card ${r.id === state.selectedId ? "selected" : ""}" data-card-id="${escapeHtml(r.id)}">
+              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    ${badgeHtml(r.michelin)}
+                    <span class="mono" style="color:var(--ink-muted);">${escapeHtml(r.budget)} · AED ${r.avgAed.toLocaleString()}</span>
+                  </div>
+                  <h3 style="margin:5px 0 2px; font-family:'Playfair Display',Georgia,serif; font-size:16px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.name)}</h3>
+                </div>
+                <button type="button" class="btn btn-outline" data-open-profile="${escapeHtml(r.id)}" style="padding:5px 10px; font-size:12px;">Profile →</button>
+              </div>
+              <div style="font-size:12.5px; color:var(--ink-muted); margin-top:4px;">
+                ${escapeHtml(r.cuisine)} · ${escapeHtml(r.locationGroup)} · ${r.seating === "Both" ? "Indoor & Outdoor" : escapeHtml(r.seating)}
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; font-size:12px;">
+                <span style="color:var(--ink-muted);">${escapeHtml(r.atmosphere)}</span>
+                <span style="font-weight:600; color:${open.open ? "var(--ok-ink)" : "var(--ink-muted)"};">${escapeHtml(open.short)}</span>
+              </div>
+            </article>
+          `;
+        }).join("");
+
+        document.getElementById("pageIndicator").textContent = `Page ${state.page} / ${totalPages}`;
+        document.getElementById("prevPageBtn").disabled = state.page <= 1;
+        document.getElementById("nextPageBtn").disabled = state.page >= totalPages;
+
+        container.querySelectorAll(".venue-card[data-card-id]").forEach(el => {
+          const id = el.dataset.cardId;
+          el.addEventListener("mouseenter", () => { state.hoveredId = id; drawMap(); });
+          el.addEventListener("mouseleave", () => { state.hoveredId = null; drawMap(); });
+          el.addEventListener("click", (ev) => {
+            if (ev.target.closest("[data-open-profile]")) return;
+            selectVenue(id, true);
+          });
+        });
+        container.querySelectorAll("[data-open-profile]").forEach(btn => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            openProfile(btn.dataset.openProfile);
+          });
+        });
+      }
+
+      // =========================================================================
+      // FULL-SCREEN PROFILE + LIVE MCP VERIFICATION + HITL VIP HOLD STAGING
+      // =========================================================================
+      async function verifyLiveMcpVenue(venue) {
+        const strip = document.getElementById("mcpLiveStrip");
+        const txt = document.getElementById("mcpVerifyText");
+        if (state.liveVerifyCache[venue.id]) {
+          renderMcpStrip(state.liveVerifyCache[venue.id]);
+          return;
+        }
+        strip.className = "mcp-live-strip";
+        txt.textContent = "Querying live MICHELIN Guide Dubai 2026 via MCP gateway…";
+
+        if (state.gatewayMode !== "live") {
+          txt.innerHTML = `<strong>Static Atlas Mode:</strong> Curated 2026 profile loaded. Connect live MCP gateway for real-time sheet cross-check.`;
+          return;
+        }
+        try {
+          const headers = {};
+          const key = getApiKey();
+          if (key) headers["X-StayStandard-Key"] = key;
+          const qs = new URLSearchParams({ venue_name: venue.name });
+          const res = await fetch(`${state.gatewayBase}/api/concierge/venues/verify?${qs.toString()}`, { headers });
+          if (res.ok) {
+            const data = await res.json();
+            state.liveVerifyCache[venue.id] = data;
+            renderMcpStrip(data);
+            return;
+          }
+        } catch (_) {}
+        txt.textContent = "Live MCP cross-check unavailable; displaying verified 2026 catalog profile.";
+      }
+
+      function renderMcpStrip(data) {
+        const strip = document.getElementById("mcpLiveStrip");
+        const txt = document.getElementById("mcpVerifyText");
+        if (data && data.matched) {
+          strip.className = "mcp-live-strip verified";
+          const warnCount = (data.warnings || []).length;
+          txt.innerHTML = `<strong>✓ Live MCP Verified (${escapeHtml(data.date_gst)} GST):</strong> ${escapeHtml(data.distinction)} · ${escapeHtml(data.source)}${warnCount ? ` · <strong>${warnCount} concierge warning(s)</strong>` : ""}`;
+        } else {
+          strip.className = "mcp-live-strip";
+          txt.textContent = `Catalog Profile · ${data?.source || "MICHELIN 2026"}`;
+        }
+      }
+
+      function buildBannerSvg(venue) {
+        const st = MICHELIN_COLORS[venue.michelin] || MICHELIN_COLORS["Selected"];
+        return `
+          <svg viewBox="0 0 800 110" preserveAspectRatio="none" style="width:100%;height:100%;display:block;">
+            <defs>
+              <linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${st.fill}" stop-opacity="0.14"/>
+                <stop offset="100%" stop-color="#A68347" stop-opacity="0.06"/>
+              </linearGradient>
+            </defs>
+            <rect width="800" height="110" fill="url(#bgG)"/>
+            <path d="M0 95 L130 95 L130 58 L168 58 L168 95 L260 95 L272 12 L284 95 L380 95 L380 46 L430 46 L430 95 L535 95 L535 36 L620 36 L620 54 L560 54 L560 95 L800 95" fill="none" stroke="${st.fill}" stroke-opacity="0.28" stroke-width="1.5"/>
+          </svg>`;
+      }
+
+      function renderProfile() {
+        const pool = getFiltered().length ? getFiltered() : state.restaurants;
+        let idx = pool.findIndex(r => r.id === state.selectedId);
+        if (idx < 0) { idx = 0; state.selectedId = pool[0].id; }
+        const v = pool[idx];
+        const open = getOpenStatus(v);
+
+        document.getElementById("profileIndexReadout").textContent = `${idx + 1} / ${pool.length}`;
+        document.getElementById("profileArtBanner").innerHTML = buildBannerSvg(v);
+        document.getElementById("profileBadges").innerHTML = `
+          ${badgeHtml(v.michelin)}
+          <span class="badge" style="background:var(--bg-subtle);color:var(--ink-charcoal);">${escapeHtml(v.awardBadge)}</span>
+          <span class="badge" style="border:1px solid var(--border-hairline);color:var(--ink-muted);">${escapeHtml(v.atmosphere)}</span>
+        `;
+        document.getElementById("profileName").textContent = v.name;
+        document.getElementById("profileAddress").textContent = `${v.cuisineDetail} · ${v.venueAddress}`;
+        document.getElementById("profileBudget").textContent = `${v.budget} · ~AED ${v.avgAed.toLocaleString()} / guest`;
+        const openEl = document.getElementById("profileOpenStatus");
+        openEl.textContent = open.label;
+        openEl.style.color = open.open ? "var(--ok-ink)" : "var(--ink-muted)";
+        document.getElementById("profileSummary").textContent = v.summary;
+
+        document.getElementById("profileQuickFacts").innerHTML = `
+          <div class="fact-box"><div class="fact-label">Chef / Culinary Lead</div><div class="fact-val">${escapeHtml(v.chef)}</div></div>
+          <div class="fact-box"><div class="fact-label">Seating Setting</div><div class="fact-val">${v.seating === "Both" ? "Indoor & Outdoor Terrace" : escapeHtml(v.seating)}</div></div>
+          <div class="fact-box"><div class="fact-label">Dress Code</div><div class="fact-val">${escapeHtml(v.dressCode)}</div></div>
+          <div class="fact-box"><div class="fact-label">GPS Coordinates</div><div class="fact-val mono">${v.lat.toFixed(4)}°N, ${v.lng.toFixed(4)}°E</div></div>
+        `;
+
+        document.querySelectorAll(".ptab").forEach(b => b.classList.toggle("active", b.dataset.ptab === state.profileTab));
+        renderProfileTabBody(v);
+        verifyLiveMcpVenue(v);
+      }
+
+      async function stageVipHoldToHitl(venue, bookingMeta) {
+        const key = getApiKey();
+        const payload = {
+          action_type: "vip_booking_hold",
+          requested_by: "dining-map-ui",
+          payload: {
+            venue_name: venue.name,
+            district: venue.locationGroup,
+            michelin: venue.michelin,
+            dress_code: venue.dressCode,
+            date_gst: bookingMeta.date,
+            time_gst: bookingMeta.time,
+            guests: bookingMeta.guests,
+            seating_zone: bookingMeta.zone,
+            notes: bookingMeta.notes || "",
+            phone: venue.phone,
+            warnings: (state.liveVerifyCache[venue.id]?.warnings || []).slice(0, 3)
+          }
+        };
+
+        if (state.gatewayMode === "live" && key) {
+          try {
+            const res = await fetch(`${state.gatewayBase}/api/concierge/hitl/stage`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-StayStandard-Key": key,
+                "Idempotency-Key": `vip-${venue.id}-${bookingMeta.date}-${bookingMeta.time}`
+              },
+              body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+              const staged = await res.json();
+              if (isEmbedded && window.parent !== window) {
+                window.parent.postMessage({ type: "staystandard:hitl-staged", staged }, "*");
+              }
+              return { live: true, staged };
+            }
+          } catch (_) {}
+        }
+
+        if (isEmbedded && window.parent !== window) {
+          window.parent.postMessage({ type: "staystandard:stage-vip-hold", payload }, "*");
+          return { live: false, forwarded: true };
+        }
+        return { live: false, forwarded: false };
+      }
+
+      function renderProfileTabBody(venue) {
+        const host = document.getElementById("profileTabContent");
+        if (state.profileTab === "menu") {
+          host.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
+              <h3 style="margin:0; font-family:'Playfair Display',Georgia,serif; font-size:18px;">${escapeHtml(venue.menuTitle)}</h3>
+              <span style="font-size:12px; color:var(--ink-muted);">Prices in UAE Dirhams (AED)</span>
+            </div>
+            <p style="font-size:13px; color:var(--ink-muted); margin:6px 0 14px;">${escapeHtml(venue.menuNote)}</p>
+            <div style="border-top:1px solid var(--border-hairline);">
+              ${(venue.menu || []).map(m => `
+                <div class="menu-row">
+                  <div>
+                    <div style="font-weight:600; font-size:13.5px;">${escapeHtml(m.name)}</div>
+                    <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">${escapeHtml(m.desc)}</div>
+                  </div>
+                  <div class="mono" style="font-weight:600; white-space:nowrap;">${escapeHtml(m.price)}</div>
+                </div>
+              `).join("")}
+            </div>`;
+          return;
+        }
+
+        if (state.profileTab === "hours") {
+          const todayKey = DAY_KEYS[getDubaiNow().getDay()];
+          const order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+          host.innerHTML = `
+            <div class="two-col">
+              <div class="info-panel" style="padding:0; overflow:hidden;">
+                ${order.map(d => {
+                  const val = venue.hours[d] || "Confirm with desk";
+                  const isToday = d === todayKey;
+                  const isClosed = val.toLowerCase().includes("closed");
+                  return `<div style="display:flex; justify-content:space-between; padding:9px 14px; border-bottom:1px solid var(--border-hairline); font-size:12.5px; ${isToday ? "background:var(--bg-subtle); font-weight:600;" : ""}">
+                    <span>${d}${isToday ? " (Today)" : ""}</span>
+                    <span class="mono" style="color:${isClosed ? "var(--warn-ink)" : "var(--ink-charcoal)"};">${escapeHtml(val)}</span>
+                  </div>`;
+                }).join("")}
+              </div>
+              <div style="display:flex; flex-direction:column; gap:12px;">
+                <div class="info-panel">
+                  <div class="fact-label" style="margin-bottom:6px;">Arrival, Valet &amp; Gate Access</div>
+                  <p style="margin:0; font-size:13px;">${escapeHtml(venue.accessNote)}</p>
+                </div>
+                <div class="info-panel">
+                  <div class="fact-label" style="margin-bottom:6px;">Seating Architecture</div>
+                  <p style="margin:0 0 8px; font-size:13px;">${escapeHtml(venue.seatingDetail)}</p>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    ${(venue.seatingOptions || []).map(o => `<span class="badge" style="background:var(--bg-card); border:1px solid var(--border-hairline);">${escapeHtml(o)}</span>`).join("")}
+                  </div>
+                </div>
+              </div>
+            </div>`;
+          return;
+        }
+
+        if (state.profileTab === "dress") {
+          const liveWarnings = state.liveVerifyCache[venue.id]?.warnings || [];
+          host.innerHTML = `
+            <div class="two-col">
+              <div class="info-panel">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                  <strong style="font-size:14px;">Dress Code</strong>
+                  <span class="badge" style="background:var(--brass-tint); color:var(--brass-hover);">${escapeHtml(venue.dressCode)}</span>
+                </div>
+                <ul style="margin:0; padding-left:18px; font-size:13px; display:flex; flex-direction:column; gap:6px;">
+                  ${(venue.dressNotes || []).map(n => `<li>${escapeHtml(n)}</li>`).join("")}
+                </ul>
+              </div>
+              <div class="info-panel">
+                <strong style="font-size:14px;">Concierge &amp; Cancellation Advisory</strong>
+                <ul style="margin:10px 0 0; padding-left:18px; font-size:13px; display:flex; flex-direction:column; gap:6px; color:var(--ink-muted);">
+                  <li><strong style="color:var(--ink-charcoal);">Cancellation:</strong> ${escapeHtml(venue.cancellation)}</li>
+                  <li><strong style="color:var(--ink-charcoal);">Reservations Desk:</strong> <span class="mono">${escapeHtml(venue.phone)}</span></li>
+                  <li><strong style="color:var(--ink-charcoal);">Terrace Season:</strong> October–April offers prime evening outdoor seating (18–26°C GST).</li>
+                </ul>
+                ${liveWarnings.length ? `<div class="warn-box"><strong>Live MCP Advisories:</strong><ul style="margin:6px 0 0; padding-left:16px;">${liveWarnings.map(w => `<li>${escapeHtml(w)}</li>`).join("")}</ul></div>` : ""}
+              </div>
+            </div>`;
+          return;
+        }
+
+        // Reservations & HITL Hold
+        const tomorrow = new Date(getDubaiNow().getTime() + 86400000).toISOString().slice(0, 10);
+        const receipt = state.reservationReceipt && state.reservationReceipt.venueId === venue.id ? state.reservationReceipt : null;
+        host.innerHTML = `
+          <div class="two-col">
+            <div class="info-panel" style="display:flex; flex-direction:column; gap:10px;">
+              <div>
+                <div class="fact-label" style="margin-bottom:4px;">Booking Window &amp; Policy</div>
+                <p style="margin:0; font-size:13px;">${escapeHtml(venue.reservationLead)}</p>
+              </div>
+              <div style="border-top:1px solid var(--border-hairline); padding-top:10px; font-size:12.5px; display:flex; flex-direction:column; gap:5px;">
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink-muted);">Direct Desk</span><span class="mono">${escapeHtml(venue.phone)}</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink-muted);">Avg. Spend</span><span class="mono">~AED ${venue.avgAed.toLocaleString()} / guest</span></div>
+                <div style="display:flex; justify-content:space-between;"><span style="color:var(--ink-muted);">Cancellation</span><span>${escapeHtml(venue.cancellation)}</span></div>
+              </div>
+            </div>
+
+            <form id="resForm" class="info-panel" style="background:var(--bg-card); display:flex; flex-direction:column; gap:10px;">
+              <strong style="font-family:'Playfair Display',Georgia,serif; font-size:16px;">Prepare Reservation &amp; Stage HITL VIP Hold</strong>
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+                <label style="font-size:12px; color:var(--ink-muted);">Date (GST)<input id="resDate" type="date" value="${tomorrow}" required style="margin-top:4px; width:100%; padding:7px 9px; border:1px solid var(--border-hairline); border-radius:7px;" /></label>
+                <label style="font-size:12px; color:var(--ink-muted);">Seating Time
+                  <select id="resTime" style="margin-top:4px; width:100%; padding:7px 9px; border:1px solid var(--border-hairline); border-radius:7px;">
+                    <option value="13:00">13:00 (Lunch)</option>
+                    <option value="18:30">18:30 (Sunset)</option>
+                    <option value="20:00" selected>20:00 (Dinner)</option>
+                    <option value="21:15">21:15 (Late)</option>
+                  </select>
+                </label>
+                <label style="font-size:12px; color:var(--ink-muted);">Guests
+                  <select id="resGuests" style="margin-top:4px; width:100%; padding:7px 9px; border:1px solid var(--border-hairline); border-radius:7px;">
+                    <option value="2" selected>2 Guests</option>
+                    <option value="1">1 Guest</option>
+                    <option value="4">4 Guests</option>
+                    <option value="6">6 Guests</option>
+                  </select>
+                </label>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <label style="font-size:12px; color:var(--ink-muted);">Seating Zone
+                  <select id="resZone" style="margin-top:4px; width:100%; padding:7px 9px; border:1px solid var(--border-hairline); border-radius:7px;">
+                    ${(venue.seatingOptions || ["Main Dining Room"]).map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("")}
+                  </select>
+                </label>
+                <label style="font-size:12px; color:var(--ink-muted);">Guest / Occasion Note
+                  <input id="resNotes" type="text" placeholder="e.g. Anniversary, allergies" style="margin-top:4px; width:100%; padding:7px 9px; border:1px solid var(--border-hairline); border-radius:7px;" />
+                </label>
+              </div>
+              <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:4px;">
+                <button type="submit" class="btn btn-primary">Stage VIP Hold in HITL Queue</button>
+              </div>
+              ${receipt ? `<div style="padding:10px 12px; border-radius:8px; background:var(--ok-bg); border:1px solid var(--ok-border); color:var(--ok-ink); font-size:12.5px;">
+                <strong>${escapeHtml(receipt.title)}</strong>
+                <div style="margin-top:4px;">${escapeHtml(receipt.summary)}</div>
+              </div>` : ""}
+            </form>
+          </div>`;
+
+        document.getElementById("resForm").addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          const meta = {
+            date: document.getElementById("resDate").value,
+            time: document.getElementById("resTime").value,
+            guests: document.getElementById("resGuests").value,
+            zone: document.getElementById("resZone").value,
+            notes: document.getElementById("resNotes").value.trim()
+          };
+          const out = await stageVipHoldToHitl(venue, meta);
+          const title = out.live
+            ? `✓ Staged Live in MCP HITL Vault · ${out.staged.approval_id} (${out.staged.risk_tier} RISK)`
+            : out.forwarded
+              ? "✓ Sent to Workbench Supervisor HITL Queue"
+              : `Reservation Brief Prepared · Ref DXB-${Math.floor(1000 + Math.random() * 9000)} (Enter X-StayStandard-Key in Workbench to stage live)`;
+          state.reservationReceipt = {
+            venueId: venue.id,
+            title,
+            summary: `${venue.name} (${venue.michelin}) · ${meta.guests} guest(s) · ${meta.date} at ${meta.time} GST · ${meta.zone} · Desk: ${venue.phone}`
+          };
+          renderProfileTabBody(venue);
+        });
+      }
+
+      // =========================================================================
+      // CONTROLS & EVENTS
+      // =========================================================================
+      function selectVenue(id, fly = false) {
+        const v = state.restaurants.find(r => r.id === id);
+        if (!v) return;
+        state.selectedId = id;
+        const filtered = getFiltered();
+        const idx = filtered.findIndex(r => r.id === id);
+        if (idx !== -1) state.page = Math.floor(idx / state.pageSize) + 1;
+        renderDock(filtered);
+        renderDirectory(filtered);
+        if (fly) {
+          state.activeCam = "";
+          document.querySelectorAll(".cam-btn").forEach(b => b.classList.remove("active"));
+          animateCam(v.lat, v.lng, Math.max(state.camera.zoom, 2.1));
+        } else {
+          drawMap();
+        }
+      }
+
+      function openProfile(id) {
+        if (id) state.selectedId = id;
+        state.viewMode = "profile";
+        document.getElementById("explorerView").classList.add("hidden");
+        document.getElementById("profileView").classList.add("active");
+        renderProfile();
+      }
+
+      function closeProfile() {
+        state.viewMode = "explorer";
+        document.getElementById("profileView").classList.remove("active");
+        document.getElementById("explorerView").classList.remove("hidden");
+        refreshAll();
+      }
+
+      function resetFilters() {
+        state.search = "";
+        for (const k of ["cuisine", "location", "budget", "michelin", "atmosphere", "seating"]) state[k] = "all";
+        state.page = 1;
+        document.getElementById("searchInput").value = "";
+        for (const id of ["filterCuisine", "filterLocation", "filterBudget", "filterMichelin", "filterAtmosphere", "filterSeating"]) {
+          document.getElementById(id).value = "all";
+        }
+        state.activeCam = "overview";
+        document.querySelectorAll(".cam-btn").forEach(b => b.classList.toggle("active", b.dataset.cam === "overview"));
+        animateCam(CAMERA_PRESETS.overview.lat, CAMERA_PRESETS.overview.lng, CAMERA_PRESETS.overview.zoom);
+        refreshAll();
+      }
+
+      function refreshAll() {
+        const filtered = getFiltered();
+        document.querySelectorAll("#michelinQuickPills .m-pill").forEach(b => b.classList.toggle("active", b.dataset.michelin === state.michelin));
+        renderDock(filtered);
+        renderDirectory(filtered);
+        drawMap();
+      }
+
+      document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value; state.page = 1; refreshAll(); });
+      [["filterCuisine", "cuisine"], ["filterLocation", "location"], ["filterBudget", "budget"], ["filterMichelin", "michelin"], ["filterAtmosphere", "atmosphere"], ["filterSeating", "seating"]].forEach(([id, k]) => {
+        document.getElementById(id).addEventListener("change", e => { state[k] = e.target.value; state.page = 1; refreshAll(); });
+      });
+      document.getElementById("sortSelect").addEventListener("change", e => { state.sort = e.target.value; state.page = 1; refreshAll(); });
+      document.querySelectorAll("#michelinQuickPills .m-pill").forEach(b => {
+        b.addEventListener("click", () => {
+          state.michelin = b.dataset.michelin;
+          document.getElementById("filterMichelin").value = state.michelin;
+          state.page = 1;
+          refreshAll();
+        });
+      });
+      document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
+      document.getElementById("prevPageBtn").addEventListener("click", () => { if (state.page > 1) { state.page--; renderDirectory(getFiltered()); } });
+      document.getElementById("nextPageBtn").addEventListener("click", () => { state.page++; renderDirectory(getFiltered()); });
+      document.getElementById("dockOpenBtn").addEventListener("click", () => openProfile(state.selectedId));
+      document.getElementById("profileBackBtn").addEventListener("click", closeProfile);
+      document.querySelectorAll(".ptab").forEach(b => b.addEventListener("click", () => { state.profileTab = b.dataset.ptab; renderProfile(); }));
+      document.getElementById("profilePrevBtn").addEventListener("click", () => {
+        const pool = getFiltered().length ? getFiltered() : state.restaurants;
+        const i = pool.findIndex(r => r.id === state.selectedId);
+        state.selectedId = pool[(i - 1 + pool.length) % pool.length].id;
+        renderProfile();
+      });
+      document.getElementById("profileNextBtn").addEventListener("click", () => {
+        const pool = getFiltered().length ? getFiltered() : state.restaurants;
+        const i = pool.findIndex(r => r.id === state.selectedId);
+        state.selectedId = pool[(i + 1) % pool.length].id;
+        renderProfile();
+      });
+      document.getElementById("profileExpandBtn").addEventListener("click", () => {
+        const el = document.getElementById("profileView");
+        if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      });
+
+      document.getElementById("handoffWaBtn").addEventListener("click", () => {
+        const v = state.restaurants.find(r => r.id === state.selectedId);
+        if (!v) return;
+        if (isEmbedded && window.parent !== window) {
+          window.parent.postMessage({ type: "staystandard:draft-whatsapp", venueName: v.name }, "*");
+        } else {
+          window.location.href = `./?venue=${encodeURIComponent(v.name)}#whatsapp`;
+        }
+      });
+
+      document.getElementById("quickStageHoldBtn").addEventListener("click", () => {
+        state.profileTab = "reserve";
+        renderProfile();
+      });
+
+      document.querySelectorAll(".cam-btn").forEach(b => {
+        b.addEventListener("click", () => {
+          const p = CAMERA_PRESETS[b.dataset.cam];
+          if (!p) return;
+          state.activeCam = b.dataset.cam;
+          document.querySelectorAll(".cam-btn").forEach(x => x.classList.toggle("active", x === b));
+          animateCam(p.lat, p.lng, p.zoom);
+        });
+      });
+      document.getElementById("zoomInBtn").addEventListener("click", () => animateCam(state.camera.lat, state.camera.lng, Math.min(5.5, state.camera.zoom * 1.38)));
+      document.getElementById("zoomOutBtn").addEventListener("click", () => animateCam(state.camera.lat, state.camera.lng, Math.max(0.85, state.camera.zoom / 1.38)));
+      document.getElementById("zoomResetBtn").addEventListener("click", () => {
+        state.activeCam = "overview";
+        document.querySelectorAll(".cam-btn").forEach(x => x.classList.toggle("active", x.dataset.cam === "overview"));
+        animateCam(CAMERA_PRESETS.overview.lat, CAMERA_PRESETS.overview.lng, CAMERA_PRESETS.overview.zoom);
+      });
+
+      // Canvas Pointer & Wheel
+      let drag = null;
+      function findPin(x, y) {
+        for (let i = state.screenPins.length - 1; i >= 0; i--) {
+          if (Math.hypot(x - state.screenPins[i].sx, y - state.screenPins[i].sy) <= 15) return state.screenPins[i];
+        }
+        return null;
+      }
+      function showTooltip(pin) {
+        const tip = document.getElementById("mapTooltip");
+        if (!pin) { tip.style.display = "none"; return; }
+        const rect = canvas.getBoundingClientRect();
+        tip.innerHTML = `<strong>${escapeHtml(pin.venue.name)}</strong><div style="color:var(--ink-muted);margin-top:2px;">${escapeHtml(pin.venue.michelin)} · ${escapeHtml(pin.venue.cuisine)} · ${escapeHtml(pin.venue.budget)}</div>`;
+        tip.style.display = "block";
+        tip.style.left = `${Math.min(Math.max(8, pin.sx - 90), Math.max(8, rect.width - 220))}px`;
+        tip.style.top = `${pin.sy > 70 ? pin.sy - 56 : pin.sy + 18}px`;
+      }
+      canvas.addEventListener("pointerdown", ev => {
+        const r = canvas.getBoundingClientRect();
+        drag = { sx: ev.clientX - r.left, sy: ev.clientY - r.top, lx: ev.clientX - r.left, ly: ev.clientY - r.top, moved: false };
+        canvas.setPointerCapture(ev.pointerId);
+      });
+      canvas.addEventListener("pointermove", ev => {
+        const r = canvas.getBoundingClientRect();
+        const x = ev.clientX - r.left, y = ev.clientY - r.top;
+        if (drag) {
+          if (Math.hypot(x - drag.sx, y - drag.sy) > 4) drag.moved = true;
+          if (drag.moved) {
+            const d = unprojectDelta(x - drag.lx, y - drag.ly, r.width, r.height);
+            state.camera.lat = Math.min(25.32, Math.max(25.02, state.camera.lat + d.dLat));
+            state.camera.lng = Math.min(55.40, Math.max(55.06, state.camera.lng + d.dLng));
+            drag.lx = x; drag.ly = y;
+            showTooltip(null);
+            drawMap();
+          }
+          return;
+        }
+        const hit = findPin(x, y);
+        const nid = hit ? hit.venue.id : null;
+        canvas.style.cursor = hit ? "pointer" : "grab";
+        if (nid !== state.hoveredId) { state.hoveredId = nid; drawMap(); }
+        showTooltip(hit);
+      });
+      canvas.addEventListener("pointerup", ev => {
+        const r = canvas.getBoundingClientRect();
+        const moved = drag && drag.moved;
+        drag = null;
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+        if (!moved) {
+          const hit = findPin(ev.clientX - r.left, ev.clientY - r.top);
+          if (hit) selectVenue(hit.venue.id, false);
+        }
+      });
+      canvas.addEventListener("dblclick", ev => {
+        const r = canvas.getBoundingClientRect();
+        const hit = findPin(ev.clientX - r.left, ev.clientY - r.top);
+        if (hit) openProfile(hit.venue.id);
+      });
+      canvas.addEventListener("wheel", ev => {
+        if (!ev.ctrlKey && !ev.metaKey) return;
+        ev.preventDefault();
+        state.camera.zoom = Math.min(5.5, Math.max(0.85, state.camera.zoom * (ev.deltaY < 0 ? 1.16 : 0.86)));
+        drawMap();
+      }, { passive: false });
+
+      window.addEventListener("keydown", ev => { if (ev.key === "Escape" && state.viewMode === "profile") closeProfile(); });
+      new ResizeObserver(() => drawMap()).observe(document.getElementById("mapStage"));
+
+      // Boot
+      (async () => {
+        updateClock();
+        setInterval(updateClock, 30000);
+        await detectLiveGateway();
+        await loadCatalog();
+        refreshAll();
+      })();
+    })();
+  </script>
+</body>
+</html>

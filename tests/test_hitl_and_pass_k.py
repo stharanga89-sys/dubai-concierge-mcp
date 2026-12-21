@@ -325,6 +325,8 @@ def test_workbench_exposes_hitl_queue_and_pass_k_badge(client: TestClient) -> No
     for marker in (
         'id="passKPill"',
         'id="panel-hitl"',
+        'id="panel-map"',
+        'id="copyMcpUrlBtn"',
         'id="stageWaHitlBtn"',
         'id="hitlQueueList"',
         'id="auditChainBadge"',
@@ -334,3 +336,40 @@ def test_workbench_exposes_hitl_queue_and_pass_k_badge(client: TestClient) -> No
         "/api/concierge/reliability/evaluate",
     ):
         assert marker in html, f"Missing workbench marker: {marker}"
+
+
+def test_dining_map_route_and_restaurants_mcp_search(client: TestClient) -> None:
+    """GET /dining-map serves interactive atlas and GET /api/concierge/restaurants filters all 6 dimensions."""
+    page = client.get("/dining-map")
+    assert page.status_code == 200
+    assert "Dubai Restaurant Finder" in page.text
+    assert 'id="dubaiMapCanvas"' in page.text
+
+    # Auth required on FastAPI /api/concierge/restaurants
+    assert client.get("/api/concierge/restaurants").status_code == 401
+
+    all_resp = client.get("/api/concierge/restaurants", headers=AUTH_HEADERS)
+    assert all_resp.status_code == 200
+    all_data = all_resp.json()
+    assert all_data["total_catalog"] == 26
+    assert all_data["count"] == 26
+
+    filtered = client.get(
+        "/api/concierge/restaurants",
+        params={"michelin": "3 Stars", "location": "Palm Jumeirah"},
+        headers=AUTH_HEADERS,
+    )
+    assert filtered.status_code == 200
+    f_data = filtered.json()
+    assert f_data["count"] == 2
+    names = {r["name"] for r in f_data["restaurants"]}
+    assert "FZN by Björn Frantzén" in names
+    assert "Trèsind Studio" in names
+
+    outdoor_bib = client.get(
+        "/api/concierge/restaurants",
+        params={"michelin": "Bib Gourmand", "seating": "Outdoor", "budget": "$$"},
+        headers=AUTH_HEADERS,
+    )
+    assert outdoor_bib.status_code == 200
+    assert outdoor_bib.json()["count"] >= 3

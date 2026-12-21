@@ -1,0 +1,8 @@
+name = "dubai-concierge-mcp"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "HITL_KV"
+id = "b1be7a5a726946518c6a1f4453a87d60"

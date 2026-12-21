@@ -63,6 +63,7 @@ except ImportError:
 
 import hitl_governance as hitl
 import reliability_evals as rel_eval
+import restaurants_catalog as dining_lib
 import security_shield as shield
 import sheet_llm_bridge as bridge
 import venue_directory as venues_lib
@@ -525,6 +526,34 @@ def verify_venue_status(
     return VenueVerifyResponse(**result)
 
 
+@router.get(
+    "/restaurants",
+    operation_id="search_dubai_restaurants",
+    tags=["mcp-tools", "concierge-intel", "dining-map"],
+    summary="Search the curated 2026 Dubai MICHELIN Dining Map catalog by cuisine, location, budget, MICHELIN recognition, atmosphere, and indoor/outdoor seating.",
+)
+def search_dubai_restaurants(
+    q: Optional[str] = Query(default=None, max_length=200, description="Free-text search across venue, chef, dish, or district."),
+    cuisine: Optional[str] = Query(default=None, max_length=100, description="Cuisine filter (e.g. 'Modern Indian', 'Japanese & Omakase')."),
+    location: Optional[str] = Query(default=None, max_length=120, description="Location/district group (e.g. 'Palm Jumeirah', 'DIFC & Za\\'abeel')."),
+    budget: Optional[str] = Query(default=None, max_length=10, description="Budget tier: $$, $$$, $$$$, or $$$$$."),
+    michelin: Optional[str] = Query(default=None, max_length=40, description="MICHELIN recognition: 3 Stars, 2 Stars, 1 Star, Bib Gourmand, Green Star, or Selected."),
+    atmosphere: Optional[str] = Query(default=None, max_length=80, description="Dining atmosphere filter."),
+    seating: Optional[str] = Query(default=None, max_length=30, description="Seating preference: Indoor, Outdoor, or Both."),
+    sort_by: str = Query(default="michelin", max_length=20, description="Sort order: michelin, price-asc, price-desc, or name."),
+) -> Dict[str, Any]:
+    return dining_lib.search_restaurants(
+        query=q,
+        cuisine=cuisine,
+        location=location,
+        budget=budget,
+        michelin=michelin,
+        atmosphere=atmosphere,
+        seating=seating,
+        sort_by=sort_by,
+    )
+
+
 @router.post(
     "/whatsapp/draft",
     response_model=WhatsAppDraftResponse,
@@ -901,6 +930,8 @@ app.add_middleware(
         "X-StayStandard-Key",
         "X-Request-ID",
         "traceparent",
+        "Idempotency-Key",
+        "Authorization",
     ],
     expose_headers=["X-Request-ID", "X-Security-Shield"],
 )
@@ -934,6 +965,7 @@ def healthz() -> dict[str, str]:
 
 
 WORKBENCH_HTML = Path(__file__).resolve().parent / "static" / "index.html"
+DINING_MAP_HTML = Path(__file__).resolve().parent / "static" / "dining-map.html"
 
 
 @app.get("/", include_in_schema=False)
@@ -946,6 +978,17 @@ def serve_workbench() -> FileResponse:
             detail="Concierge Workbench UI not found at static/index.html.",
         )
     return FileResponse(WORKBENCH_HTML, media_type="text/html; charset=utf-8")
+
+
+@app.get("/dining-map", include_in_schema=False)
+def serve_dining_map() -> FileResponse:
+    """Serve the interactive Dubai Restaurant Finder Dining Map UI."""
+    if not DINING_MAP_HTML.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dubai Dining Map UI not found at static/dining-map.html.",
+        )
+    return FileResponse(DINING_MAP_HTML, media_type="text/html; charset=utf-8")
 
 
 @app.get("/readyz", tags=["probes"], include_in_schema=True)
