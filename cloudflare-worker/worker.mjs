@@ -1233,6 +1233,21 @@ export default {
         });
       }
 
+      if (
+        (path === "/dining-map" || path === "/dining-map.html") &&
+        (request.method === "GET" || request.method === "HEAD")
+      ) {
+        const target = `${PAGES_WORKBENCH_URL}dining-map.html${url.search}`;
+        return new Response(null, {
+          status: 302,
+          headers: {
+            ...corsHeaders(request),
+            Location: target,
+            "Cache-Control": "public, max-age=300",
+          },
+        });
+      }
+
       // Streamable HTTP MCP Endpoint
       if (path === "/mcp") {
         if (request.method === "POST") return handleMcpRpc(request, env);
